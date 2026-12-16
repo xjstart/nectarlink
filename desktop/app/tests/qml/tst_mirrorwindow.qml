@@ -104,6 +104,58 @@ Item {
                      profiles: [{ file: "game.json", name: "Game", app: "" }] }
         }
 
+        function test_pausing_app_video_preserves_the_display_and_keeps_controls() {
+            const original = Mirror.windows
+            const info = JSON.parse(original)[0]
+            info.app = true
+            info.canPauseVideo = true
+            info.canRouteSound = true
+            Mirror.windows = JSON.stringify([info])
+            try {
+                wait(400)
+                const normalHeight = mirror.height
+                Mirror.lastResize = null
+                Mirror.controllerCalls = []
+                button("Pause video transmission").clicked()
+                verify(mirror.controllerVisible)
+                verify(!video().visible)
+                verify(mirror.height < normalHeight)
+                compare(mirror.pictureMode, "paused")
+                button("Next video (Down)").clicked()
+                button("Play or pause").clicked()
+                button("Play sound on computer").clicked()
+                wait(400)
+                compare(Mirror.lastResize, null)
+                verify(!find(mirror.contentItem, i => i.objectName === "mirrorKeepControl").visible)
+                find(mirror.contentItem, i => i.objectName === "mirrorRestorePicture").clicked()
+                verify(video().visible)
+                tryCompare(mirror, "height", normalHeight)
+                compare(Mirror.controllerCalls, [["picture", "paused"], ["skip", true], ["playPause", "test"],
+                    ["sound", true], ["picture", "visible"]])
+            } finally {
+                Mirror.windows = original
+            }
+        }
+
+        function test_hide_only_and_keep_controlling_the_phone() {
+            const original = Mirror.windows
+            try {
+                Mirror.controllerCalls = []
+                button("Hide picture only (video still streams)").clicked()
+                compare(mirror.pictureMode, "hidden")
+                const keep = find(mirror.contentItem, i => i.objectName === "mirrorKeepControl")
+                verify(keep.visible && keep.enabled)
+                keep.clicked()
+                compare(mirror.phase, "controlOnly")
+                verify(mirror.controllerVisible)
+                verify(button("Next video (Down)").enabled)
+                verify(!keep.visible)
+                compare(Mirror.controllerCalls, [["picture", "hidden"], ["controlOnly", "test"]])
+            } finally {
+                Mirror.windows = original
+            }
+        }
+
         function test_keys_button_needs_a_phone_that_holds_several_fingers() {
             verify(!button("Key mapping").visible)
             withKeyMapping(null, () => {

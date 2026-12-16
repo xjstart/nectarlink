@@ -13,7 +13,7 @@ use nectarlink_core::{
 
 use crate::{
     i18n::tr,
-    mirror::{self, AllApps, App, Apps, Phase, Window},
+    mirror::{self, AllApps, App, Apps, Phase, PictureMode, Window},
     state::Changes,
 };
 
@@ -190,6 +190,26 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "toggleSound"]
         fn toggle_sound(self: &Mirror);
+
+        #[qinvokable]
+        #[cxx_name = "setPictureMode"]
+        fn set_picture_mode(self: &Mirror, key: &QString, mode: &QString);
+
+        #[qinvokable]
+        #[cxx_name = "stopVideoKeepControl"]
+        fn stop_video_keep_control(self: &Mirror, key: &QString);
+
+        #[qinvokable]
+        #[cxx_name = "controllerSkip"]
+        fn controller_skip(self: &Mirror, key: &QString, next: bool);
+
+        #[qinvokable]
+        #[cxx_name = "controllerPlayPause"]
+        fn controller_play_pause(self: &Mirror, key: &QString);
+
+        #[qinvokable]
+        #[cxx_name = "setSoundRoute"]
+        fn set_sound_route(self: &Mirror, key: &QString, on_pc: bool);
         /// Copies a screenshot of a mirror window to the PC clipboard.
         #[qinvokable]
         #[cxx_name = "screenshotClipboard"]
@@ -323,6 +343,7 @@ impl cxx_qt::Initialize for qobject::Mirror {
             Changes::MIRROR
                 | Changes::CAPABILITIES
                 | Changes::DEVICES
+                | Changes::MEDIA
                 | Changes::NOTIFICATIONS
                 | Changes::HISTORY,
             Self::refresh,
@@ -355,6 +376,7 @@ impl qobject::Mirror {
         let host = crate::core_host::host();
         let hub = &host.hub;
         let data_dir = &host.data_dir;
+        let node = crate::core_host::node();
         let windows: Vec<serde_json::Value> = mirror::windows()
             .into_iter()
             .map(|(window, shown)| {
@@ -394,6 +416,7 @@ impl qobject::Mirror {
                 let (phase, reason) = match shown.phase {
                     Phase::Asking => ("asking", String::new()),
                     Phase::Showing => ("showing", String::new()),
+                    Phase::ControlOnly => ("controlOnly", String::new()),
                     Phase::Ended(reason) => ("ended", reason.unwrap_or_default()),
                 };
                 let app_key = shown.pkg.clone().unwrap_or_default();
@@ -428,6 +451,19 @@ impl qobject::Mirror {
                     "icon": icon,
                     "app": shown.app.is_some(),
                     "phase": phase,
+                    "pictureMode": mirror::picture_mode(&window).name(),
+                    "canPauseVideo": node.as_ref().is_some_and(|node| {
+                        node.peer_offers(window.device, nectarlink_core::MIRROR_VIDEO_PAUSE)
+                    }),
+                    "canRouteSound": node.as_ref().is_some_and(|node| {
+                        if window.session == MIRROR_SCREEN && phase == "showing" {
+                            node.peer_offers(window.device, nectarlink_core::MIRROR_AUDIO_PLAYBACK)
+                                || node.peer_offers(window.device, nectarlink_core::MIRROR_AUDIO)
+                        } else {
+                            node.peer_offers(window.device, nectarlink_core::MIRROR_SOUND)
+                        }
+                    }),
+                    "playState": mirror::controller_play_state(window),
                     "online": online,
                     "reason": reason,
                     "canControl": control || hdc,
@@ -435,11 +471,7 @@ impl qobject::Mirror {
                     "inputBlocked": input_blocked && !hdc,
                     "hdc": hdc,
                     // An app window has the phone's sound while it plays here (#121).
-                    "sound": if window.session == MIRROR_SCREEN {
-                        mirror::has_sound(&window.device)
-                    } else {
-                        crate::phone_sound::playing(&window.device)
-                    },
+                    "sound": mirror::has_sound(&window.device) || crate::phone_sound::playing(&window.device),
                     "recording": mirror::is_recording(&window),
                     "recordingStartedMs": mirror::recording_started_ms(&window),
                     "stayAwake": can_stay_awake && mirror::stay_awake(&window.device),
@@ -908,6 +940,41 @@ impl qobject::Mirror {
 
     pub fn toggle_sound(&self) {
         mirror::set_muted(!mirror::muted());
+    }
+
+    pub fn set_picture_mode(&self, key: &QString, mode: &QString) {
+        let Some(window) = Window::parse(&String::from(key)) else { return };
+        let mode = match String::from(mode).as_str() {
+            "visible" => PictureMode::Visible,
+            "hidden" => PictureMode::Hidden,
+            "paused" => PictureMode::Paused,
+            _ => return,
+        };
+        mirror::set_picture_mode(window, mode);
+    }
+
+    pub fn stop_video_keep_control(&self, key: &QString) {
+        if let Some(window) = Window::parse(&String::from(key)) {
+            mirror::stop_video_keep_control(window);
+        }
+    }
+
+    pub fn controller_skip(&self, key: &QString, next: bool) {
+        if let Some(window) = Window::parse(&String::from(key)) {
+            mirror::controller_skip(window, next);
+        }
+    }
+
+    pub fn controller_play_pause(&self, key: &QString) {
+        if let Some(window) = Window::parse(&String::from(key)) {
+            mirror::controller_play_pause(window);
+        }
+    }
+
+    pub fn set_sound_route(&self, key: &QString, on_pc: bool) {
+        if let Some(window) = Window::parse(&String::from(key)) {
+            mirror::set_sound_route(window, on_pc);
+        }
     }
 
     pub fn screenshot_clipboard(&self, key: &QString) {

@@ -12246,6 +12246,11 @@ What it needs
         <source>%1 is away from this PC. Bring it closer to mirror its screen.</source>
         <translation>%1 далеко від цього ПК. Піднесіть його ближче, щоб показати його екран.</translation>
     </message>
+    <message>
+        <location filename="rust_strings.h" line="736"/>
+        <source>Sound output couldn't be changed.</source>
+        <translation>Не вдалося змінити вихід звуку.</translation>
+    </message>
 </context>
 <context>
     <name>MirrorDrag</name>
@@ -12806,6 +12811,112 @@ What it needs
         <location filename="../qml/MirrorWindow.qml" line="1893"/>
         <source>Toolbar beside the picture</source>
         <translation>Панель інструментів поруч із зображенням</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="1522"/>
+        <location filename="../qml/MirrorWindow.qml" line="2386"/>
+        <source>Pause video transmission</source>
+        <translation>Призупинити передавання відео</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="1531"/>
+        <source>Hide picture only (video still streams)</source>
+        <translation>Лише приховати зображення (відео далі передається)</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2302"/>
+        <source>Phone disconnected</source>
+        <translation>Телефон від’єднано</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2303"/>
+        <source>Remote control only</source>
+        <translation>Лише віддалене керування</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2304"/>
+        <source>Picture hidden. Video is still streaming.</source>
+        <translation>Зображення приховано. Передавання відео триває.</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2305"/>
+        <source>Pausing video transmission…</source>
+        <translation>Призупиняємо передавання відео…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2306"/>
+        <source>Restoring picture…</source>
+        <translation>Відновлюємо зображення…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2307"/>
+        <source>Ending screen capture…</source>
+        <translation>Завершуємо захоплення екрана…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2308"/>
+        <source>Video state unconfirmed. Try again.</source>
+        <translation>Не вдалося підтвердити стан відео. Спробуйте ще раз.</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2309"/>
+        <source>Video transmission paused</source>
+        <translation>Передавання відео призупинено</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2322"/>
+        <source>Previous video (Up)</source>
+        <translation>Попереднє відео (↑)</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2331"/>
+        <source>Play or pause by tapping the center of the video</source>
+        <translation>Торкніться центру відео, щоб відтворити або призупинити його</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2331"/>
+        <source>Play or pause</source>
+        <translation>Відтворити або призупинити</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2339"/>
+        <source>Next video (Down)</source>
+        <translation>Наступне відео (↓)</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2346"/>
+        <source>Play sound on phone</source>
+        <translation>Відтворювати звук на телефоні</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2346"/>
+        <source>Play sound on computer</source>
+        <translation>Відтворювати звук на комп’ютері</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2353"/>
+        <source>Decrease volume</source>
+        <translation>Зменшити гучність</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2360"/>
+        <source>Increase volume</source>
+        <translation>Збільшити гучність</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2373"/>
+        <source>Start mirroring</source>
+        <translation>Почати трансляцію екрана</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2373"/>
+        <source>Show picture</source>
+        <translation>Показати зображення</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2395"/>
+        <source>End mirroring and keep control</source>
+        <translation>Завершити трансляцію та зберегти керування</translation>
     </message>
 </context>
 <context>

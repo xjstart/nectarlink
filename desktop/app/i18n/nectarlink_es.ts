@@ -12295,6 +12295,11 @@ Qué necesitas
         <source>%1 is away from this PC. Bring it closer to mirror its screen.</source>
         <translation>%1 está lejos de este PC. Acércalo para duplicar su pantalla.</translation>
     </message>
+    <message>
+        <location filename="rust_strings.h" line="736"/>
+        <source>Sound output couldn't be changed.</source>
+        <translation>No se pudo cambiar la salida de audio.</translation>
+    </message>
 </context>
 <context>
     <name>MirrorDrag</name>
@@ -12855,6 +12860,112 @@ Qué necesitas
         <location filename="../qml/MirrorWindow.qml" line="1893"/>
         <source>Toolbar beside the picture</source>
         <translation>Barra de herramientas junto a la imagen</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="1522"/>
+        <location filename="../qml/MirrorWindow.qml" line="2386"/>
+        <source>Pause video transmission</source>
+        <translation>Pausar la transmisión de vídeo</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="1531"/>
+        <source>Hide picture only (video still streams)</source>
+        <translation>Solo ocultar la imagen (el vídeo sigue transmitiéndose)</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2302"/>
+        <source>Phone disconnected</source>
+        <translation>Teléfono desconectado</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2303"/>
+        <source>Remote control only</source>
+        <translation>Solo control remoto</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2304"/>
+        <source>Picture hidden. Video is still streaming.</source>
+        <translation>Imagen oculta. El vídeo sigue transmitiéndose.</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2305"/>
+        <source>Pausing video transmission…</source>
+        <translation>Pausando la transmisión de vídeo…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2306"/>
+        <source>Restoring picture…</source>
+        <translation>Restaurando la imagen…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2307"/>
+        <source>Ending screen capture…</source>
+        <translation>Finalizando la captura de pantalla…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2308"/>
+        <source>Video state unconfirmed. Try again.</source>
+        <translation>No se pudo confirmar el estado del vídeo. Inténtalo de nuevo.</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2309"/>
+        <source>Video transmission paused</source>
+        <translation>Transmisión de vídeo en pausa</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2322"/>
+        <source>Previous video (Up)</source>
+        <translation>Vídeo anterior (↑)</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2331"/>
+        <source>Play or pause by tapping the center of the video</source>
+        <translation>Tocar el centro del vídeo para reproducir o pausar</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2331"/>
+        <source>Play or pause</source>
+        <translation>Reproducir o pausar</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2339"/>
+        <source>Next video (Down)</source>
+        <translation>Vídeo siguiente (↓)</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2346"/>
+        <source>Play sound on phone</source>
+        <translation>Reproducir el sonido en el teléfono</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2346"/>
+        <source>Play sound on computer</source>
+        <translation>Reproducir el sonido en el ordenador</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2353"/>
+        <source>Decrease volume</source>
+        <translation>Bajar el volumen</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2360"/>
+        <source>Increase volume</source>
+        <translation>Subir el volumen</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2373"/>
+        <source>Start mirroring</source>
+        <translation>Empezar a duplicar la pantalla</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2373"/>
+        <source>Show picture</source>
+        <translation>Mostrar imagen</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2395"/>
+        <source>End mirroring and keep control</source>
+        <translation>Dejar de duplicar la pantalla y mantener el control</translation>
     </message>
 </context>
 <context>

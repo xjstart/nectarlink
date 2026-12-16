@@ -12266,6 +12266,11 @@ Windows のあらゆるアプリからスマートフォンのカメラを起動
         <source>%1 is away from this PC. Bring it closer to mirror its screen.</source>
         <translation>%1 がこのPCから離れています。画面をミラーリングするには近づけてください。</translation>
     </message>
+    <message>
+        <location filename="rust_strings.h" line="736"/>
+        <source>Sound output couldn't be changed.</source>
+        <translation>音声の出力先を変更できませんでした。</translation>
+    </message>
 </context>
 <context>
     <name>MirrorDrag</name>
@@ -12826,6 +12831,112 @@ Windows のあらゆるアプリからスマートフォンのカメラを起動
         <location filename="../qml/MirrorWindow.qml" line="1893"/>
         <source>Toolbar beside the picture</source>
         <translation>ツールバーを画面の外に置く</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="1522"/>
+        <location filename="../qml/MirrorWindow.qml" line="2386"/>
+        <source>Pause video transmission</source>
+        <translation>映像の送信を一時停止</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="1531"/>
+        <source>Hide picture only (video still streams)</source>
+        <translation>映像だけ非表示（送信は継続）</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2302"/>
+        <source>Phone disconnected</source>
+        <translation>スマートフォンとの接続が切断されました</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2303"/>
+        <source>Remote control only</source>
+        <translation>リモート操作のみ</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2304"/>
+        <source>Picture hidden. Video is still streaming.</source>
+        <translation>映像は非表示です。送信は続いています。</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2305"/>
+        <source>Pausing video transmission…</source>
+        <translation>映像の送信を一時停止中…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2306"/>
+        <source>Restoring picture…</source>
+        <translation>映像を復元中…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2307"/>
+        <source>Ending screen capture…</source>
+        <translation>画面キャプチャを終了中…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2308"/>
+        <source>Video state unconfirmed. Try again.</source>
+        <translation>映像の状態を確認できません。もう一度お試しください。</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2309"/>
+        <source>Video transmission paused</source>
+        <translation>映像の送信を一時停止しました</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2322"/>
+        <source>Previous video (Up)</source>
+        <translation>前の動画（↑）</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2331"/>
+        <source>Play or pause by tapping the center of the video</source>
+        <translation>動画の中央をタップして再生または一時停止</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2331"/>
+        <source>Play or pause</source>
+        <translation>再生または一時停止</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2339"/>
+        <source>Next video (Down)</source>
+        <translation>次の動画（↓）</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2346"/>
+        <source>Play sound on phone</source>
+        <translation>スマートフォンで音声を再生</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2346"/>
+        <source>Play sound on computer</source>
+        <translation>パソコンで音声を再生</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2353"/>
+        <source>Decrease volume</source>
+        <translation>音量を下げる</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2360"/>
+        <source>Increase volume</source>
+        <translation>音量を上げる</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2373"/>
+        <source>Start mirroring</source>
+        <translation>ミラーリングを開始</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2373"/>
+        <source>Show picture</source>
+        <translation>映像を表示</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2395"/>
+        <source>End mirroring and keep control</source>
+        <translation>ミラーリングを終了して操作を続ける</translation>
     </message>
 </context>
 <context>

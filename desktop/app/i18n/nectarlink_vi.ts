@@ -12271,6 +12271,11 @@ Nó cần gì
         <source>%1 is away from this PC. Bring it closer to mirror its screen.</source>
         <translation>%1 đang ở xa PC này. Hãy mang lại gần để phản chiếu màn hình.</translation>
     </message>
+    <message>
+        <location filename="rust_strings.h" line="736"/>
+        <source>Sound output couldn't be changed.</source>
+        <translation>Không thể đổi đầu ra âm thanh.</translation>
+    </message>
 </context>
 <context>
     <name>MirrorDrag</name>
@@ -12831,6 +12836,112 @@ Nó cần gì
         <location filename="../qml/MirrorWindow.qml" line="1893"/>
         <source>Toolbar beside the picture</source>
         <translation>Thanh công cụ bên cạnh hình</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="1522"/>
+        <location filename="../qml/MirrorWindow.qml" line="2386"/>
+        <source>Pause video transmission</source>
+        <translation>Tạm dừng truyền video</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="1531"/>
+        <source>Hide picture only (video still streams)</source>
+        <translation>Chỉ ẩn hình ảnh (video vẫn được truyền)</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2302"/>
+        <source>Phone disconnected</source>
+        <translation>Điện thoại đã ngắt kết nối</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2303"/>
+        <source>Remote control only</source>
+        <translation>Chỉ điều khiển từ xa</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2304"/>
+        <source>Picture hidden. Video is still streaming.</source>
+        <translation>Hình ảnh đã ẩn. Video vẫn đang được truyền.</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2305"/>
+        <source>Pausing video transmission…</source>
+        <translation>Đang tạm dừng truyền video…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2306"/>
+        <source>Restoring picture…</source>
+        <translation>Đang khôi phục hình ảnh…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2307"/>
+        <source>Ending screen capture…</source>
+        <translation>Đang kết thúc ghi màn hình…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2308"/>
+        <source>Video state unconfirmed. Try again.</source>
+        <translation>Chưa xác nhận được trạng thái video. Hãy thử lại.</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2309"/>
+        <source>Video transmission paused</source>
+        <translation>Đã tạm dừng truyền video</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2322"/>
+        <source>Previous video (Up)</source>
+        <translation>Video trước (↑)</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2331"/>
+        <source>Play or pause by tapping the center of the video</source>
+        <translation>Chạm vào giữa video để phát hoặc tạm dừng</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2331"/>
+        <source>Play or pause</source>
+        <translation>Phát hoặc tạm dừng</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2339"/>
+        <source>Next video (Down)</source>
+        <translation>Video tiếp theo (↓)</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2346"/>
+        <source>Play sound on phone</source>
+        <translation>Phát âm thanh trên điện thoại</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2346"/>
+        <source>Play sound on computer</source>
+        <translation>Phát âm thanh trên máy tính</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2353"/>
+        <source>Decrease volume</source>
+        <translation>Giảm âm lượng</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2360"/>
+        <source>Increase volume</source>
+        <translation>Tăng âm lượng</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2373"/>
+        <source>Start mirroring</source>
+        <translation>Bắt đầu phản chiếu màn hình</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2373"/>
+        <source>Show picture</source>
+        <translation>Hiện hình ảnh</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2395"/>
+        <source>End mirroring and keep control</source>
+        <translation>Kết thúc phản chiếu và giữ quyền điều khiển</translation>
     </message>
 </context>
 <context>

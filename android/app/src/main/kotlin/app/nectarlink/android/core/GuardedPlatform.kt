@@ -193,6 +193,8 @@ internal class GuardedPlatform internal constructor(
     override fun mirrorStopRequested(pcId: String, session: UInt) = guard("mirrorStopRequested", Unit) { inner.mirrorStopRequested(pcId, session) }
 
     override fun mirrorKeyframeRequested(pcId: String, session: UInt) = guard("mirrorKeyframeRequested", Unit) { inner.mirrorKeyframeRequested(pcId, session) }
+    override fun mirrorVideoPause(pcId: String, session: UInt, paused: Boolean) =
+        guard("mirrorVideoPause", false) { inner.mirrorVideoPause(pcId, session, paused) }
 
     override fun mirrorOpenNotification(pcId: String, session: UInt, key: String) = guard("mirrorOpenNotification", Unit) { inner.mirrorOpenNotification(pcId, session, key) }
 

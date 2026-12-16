@@ -12302,6 +12302,11 @@ What it needs
         <source>%1 is away from this PC. Bring it closer to mirror its screen.</source>
         <translation>%1 離這台電腦太遠。請靠近後再鏡射其螢幕。</translation>
     </message>
+    <message>
+        <location filename="rust_strings.h" line="736"/>
+        <source>Sound output couldn't be changed.</source>
+        <translation>無法切換音訊輸出。</translation>
+    </message>
 </context>
 <context>
     <name>MirrorDrag</name>
@@ -12866,6 +12871,112 @@ What it needs
         <location filename="../qml/MirrorWindow.qml" line="1893"/>
         <source>Toolbar beside the picture</source>
         <translation>工具列放在畫面旁邊</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="1522"/>
+        <location filename="../qml/MirrorWindow.qml" line="2386"/>
+        <source>Pause video transmission</source>
+        <translation>暫停視訊傳輸</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="1531"/>
+        <source>Hide picture only (video still streams)</source>
+        <translation>僅隱藏畫面（仍傳輸視訊）</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2302"/>
+        <source>Phone disconnected</source>
+        <translation>手機已中斷連線</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2303"/>
+        <source>Remote control only</source>
+        <translation>投影已結束，仍可控制</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2304"/>
+        <source>Picture hidden. Video is still streaming.</source>
+        <translation>畫面已隱藏，仍在傳輸視訊。</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2305"/>
+        <source>Pausing video transmission…</source>
+        <translation>正在暫停視訊傳輸…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2306"/>
+        <source>Restoring picture…</source>
+        <translation>正在恢復畫面…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2307"/>
+        <source>Ending screen capture…</source>
+        <translation>正在結束螢幕擷取…</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2308"/>
+        <source>Video state unconfirmed. Try again.</source>
+        <translation>無法確認視訊狀態，請重試。</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2309"/>
+        <source>Video transmission paused</source>
+        <translation>視訊傳輸已暫停</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2322"/>
+        <source>Previous video (Up)</source>
+        <translation>上一部影片（↑）</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2331"/>
+        <source>Play or pause by tapping the center of the video</source>
+        <translation>點擊影片中央以播放或暫停</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2331"/>
+        <source>Play or pause</source>
+        <translation>播放或暫停</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2339"/>
+        <source>Next video (Down)</source>
+        <translation>下一部影片（↓）</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2346"/>
+        <source>Play sound on phone</source>
+        <translation>在手機上播放聲音</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2346"/>
+        <source>Play sound on computer</source>
+        <translation>在電腦上播放聲音</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2353"/>
+        <source>Decrease volume</source>
+        <translation>降低音量</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2360"/>
+        <source>Increase volume</source>
+        <translation>提高音量</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2373"/>
+        <source>Start mirroring</source>
+        <translation>開始投影</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2373"/>
+        <source>Show picture</source>
+        <translation>顯示畫面</translation>
+    </message>
+    <message>
+        <location filename="../qml/MirrorWindow.qml" line="2395"/>
+        <source>End mirroring and keep control</source>
+        <translation>結束投影並保留控制</translation>
     </message>
 </context>
 <context>

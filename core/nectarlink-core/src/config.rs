@@ -456,6 +456,16 @@ pub trait Platform: Send + Sync + 'static {
     /// The PC's decoder needs a fresh start: encode a keyframe next.
     fn mirror_keyframe_requested(&self, _peer: &nectarlink_protocol::DeviceId, _session: u32) {}
 
+    /// Whether the requested video state was applied to this live session.
+    fn mirror_video_pause(
+        &self,
+        _peer: &nectarlink_protocol::DeviceId,
+        _session: u32,
+        _paused: bool,
+    ) -> bool {
+        false
+    }
+
     /// The PC clicked a notification (its key) of the app in its window
     /// `session`, which is open: open its screen there (#879). Must return
     /// quickly.

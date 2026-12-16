@@ -4784,6 +4784,12 @@ impl Node {
         }
     }
 
+    /// Pause or resume video for one live phone mirror, keeping its session open.
+    pub async fn mirror_video_pause(&self, peer: DeviceId, mirroring: u32, paused: bool) -> Result<()> {
+        let session = self.connected(&peer)?;
+        crate::mirror::video_pause(&self.shared, &session, mirroring, paused).await
+    }
+
     /// Opens a notification in an existing mirrored app window.
     pub async fn mirror_open_notification(&self, peer: DeviceId, mirroring: u32, key: String) -> Result<()> {
         let session = self.connected(&peer)?;

@@ -73,6 +73,7 @@ class AppWindows(
         /** The PC's zoom, in percent of [dpi]. */
         @Volatile var zoom: Int = 100
         @Volatile var display: Int = -1
+        @Volatile var video: MirrorStream? = null
         /** Whether a picture has gone to the PC yet. */
         @Volatile var shown = false
         /** Why the window ended, when the phone says so rather than its helper. */
@@ -147,6 +148,7 @@ class AppWindows(
     /** The helper's packets to the PC, until either side closes. */
     private fun forward(window: Window, stream: MirrorStream) {
         var reason: String? = null
+        window.video = stream
         try {
             val input = DataInputStream(window.socket.inputStream.buffered(1 shl 16))
             while (true) {
@@ -190,6 +192,7 @@ class AppWindows(
         } catch (e: java.io.IOException) {
             Log.d(TAG, "an app window ended", e)
         } finally {
+            window.video = null
             // Said before the stream ends, so the PC has it when the window does,
             // but a stalled link doesn't hold the window open waiting for it.
             (reason ?: window.endReason)?.let { why -> sayBriefly { ended(window.pc, window.session, why) } }
@@ -260,6 +263,13 @@ class AppWindows(
 
     fun keyframe(pc: String, session: UInt) {
         windows[pc to session]?.let(::keyframe)
+    }
+
+    fun setVideoPaused(pc: String, session: UInt, paused: Boolean): Boolean {
+        val window = windows[pc to session] ?: return false
+        if (window.video?.setVideoPaused(paused) != true) return false
+        if (!paused) keyframe(window)
+        return true
     }
 
     private fun keyframe(window: Window) {

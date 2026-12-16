@@ -467,7 +467,7 @@ impl MirrorSink for Sink {
 
     fn audio(&self, _time_us: u64, mut data: Vec<u8>) {
         // The mirror window's mute is the phone's sound on this PC.
-        if !is_current(self.session) || crate::mirror::muted() {
+        if !is_current(self.session) || !crate::mirror::accepts_sound(&self.session.device) {
             return;
         }
         apply_volume(&mut data);

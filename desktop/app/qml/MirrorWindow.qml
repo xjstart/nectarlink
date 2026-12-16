@@ -26,6 +26,63 @@ Window {
     readonly property string deviceName: info.name || ""
     readonly property string phase: info.phase || ""
     readonly property bool canControl: info.canControl === true
+    readonly property string pictureMode: info.pictureMode || "visible"
+    readonly property bool controllerVisible: phase === "controlOnly" || (phase === "showing" && pictureMode !== "visible")
+    readonly property bool controllerBusy: pictureMode === "pausing" || pictureMode === "resuming" || pictureMode === "stopping"
+    readonly property bool controllerReady: canControl && info.online === true && !controllerBusy
+    readonly property bool canPauseVideo: info.canPauseVideo === true && info.recording !== true
+    property rect pictureBounds: Qt.rect(0, 0, 0, 0)
+    property bool changingControlBounds: false
+
+    onControllerVisibleChanged: {
+        changingControlBounds = true
+        if (controllerVisible) {
+            resizeTimer.stop()
+            settleTimer.stop()
+            screenResizeTimer.stop()
+            moveTimer.stop()
+            resizing = false
+            zoomTimer.stop()
+            zoomGiveUpTimer.stop()
+            zooming = false
+            if (pointer.down) {
+                Mirror.touch(mirrorKey, "up", pointer.lastPoint.x, pointer.lastPoint.y)
+                pointer.down = false
+            }
+            if (longPressTimer.running) {
+                longPressTimer.stop()
+                Mirror.touch(mirrorKey, "up", longPressTimer.at.x, longPressTimer.at.y)
+            }
+            Keymap.lift(mirrorKey)
+            dragTray.close()
+            if (visibility === Window.Windowed && sized && pictureBounds.width === 0) {
+                pictureBounds = Qt.rect(x, y, width, height)
+                width = 390
+                height = 188
+                placeOnScreen(x, y, width, height)
+            }
+            Qt.callLater(() => { if (controllerVisible) controller.forceActiveFocus() })
+        } else {
+            if (pictureBounds.width > 0) {
+                // Wait for the normal minimum size to take effect before restoring the window.
+                Qt.callLater(() => {
+                    if (controllerVisible)
+                        return
+                    width = pictureBounds.width
+                    height = pictureBounds.height
+                    placeOnScreen(pictureBounds.x, pictureBounds.y, width, height)
+                    pictureBounds = Qt.rect(0, 0, 0, 0)
+                    changingControlBounds = false
+                    if (phase === "showing")
+                        video.forceActiveFocus()
+                })
+                return
+            }
+            if (phase === "showing")
+                video.forceActiveFocus()
+        }
+        changingControlBounds = false
+    }
     // The phone's system won't take this PC's taps and keys (HarmonyOS 5 and
     // later, #541): view-only, said plainly, and nothing asks the phone.
     readonly property bool inputBlocked: info.inputBlocked === true && !canControl
@@ -113,8 +170,8 @@ Window {
             info.recording === true ? qsTr("Recording") : "",
             info.screenOff === true ? qsTr("Phone screen off") : ""].filter(t => t.length > 0).join(" · ")
     color: "black"
-    minimumWidth: 240
-    minimumHeight: 240
+    minimumWidth: controllerVisible ? 340 : 240
+    minimumHeight: controllerVisible ? 186 : 240
     flags: Qt.Window
 
     readonly property bool fullscreen: visibility === Window.FullScreen
@@ -244,7 +301,7 @@ Window {
     // The window has the size it's staying at: remember it, and tell the phone.
     function sizeSettled() {
         resizeTimer.stop()
-        if (!info.app || !sized || fullscreenGeometry)
+        if (!info.app || !sized || fullscreenGeometry || controllerVisible || changingControlBounds)
             return
         Mirror.saveGeometry(mirrorKey, x, y, width, height)
         if (phase === "showing")
@@ -258,7 +315,7 @@ Window {
     }
 
     function windowResized() {
-        if (!info.app || !sized || !readyForResize || fullscreenGeometry)
+        if (!info.app || !sized || !readyForResize || fullscreenGeometry || controllerVisible || changingControlBounds)
             return
         if (flexible) {
             resizing = true
@@ -407,7 +464,7 @@ Window {
     }
 
     onWidthChanged: {
-        if (!sized || !readyForResize || fullscreenGeometry)
+        if (!sized || !readyForResize || fullscreenGeometry || controllerVisible || changingControlBounds)
             return
         if (info.app)
             windowResized()
@@ -415,15 +472,15 @@ Window {
             screenResizeTimer.restart()
     }
     onHeightChanged: {
-        if (!sized || !readyForResize || fullscreenGeometry)
+        if (!sized || !readyForResize || fullscreenGeometry || controllerVisible || changingControlBounds)
             return
         if (info.app)
             windowResized()
         else
             screenResizeTimer.restart()
     }
-    onXChanged: if (sized && readyForResize && !fullscreenGeometry) moveTimer.restart()
-    onYChanged: if (sized && readyForResize && !fullscreenGeometry) moveTimer.restart()
+    onXChanged: if (sized && readyForResize && !fullscreenGeometry && !controllerVisible && !changingControlBounds) moveTimer.restart()
+    onYChanged: if (sized && readyForResize && !fullscreenGeometry && !controllerVisible && !changingControlBounds) moveTimer.restart()
     onPhaseChanged: {
         if (phase === "showing" && info.app && sized && !fullscreenGeometry)
             resizeTimer.restart()
@@ -457,6 +514,8 @@ Window {
     }
 
     onFrameChanged: {
+        if (controllerVisible || changingControlBounds)
+            return
         if (frame.width <= 0) {
             zoomApplied = false
             return
@@ -594,13 +653,13 @@ Window {
     onStripChanged: {
         const grew = strip - lastStrip
         lastStrip = strip
-        if (sized && visibility !== Window.Maximized && !fullscreenGeometry)
+        if (sized && visibility !== Window.Maximized && !fullscreenGeometry && !controllerVisible && !changingControlBounds)
             height = Math.max(minimumHeight, height + grew)
     }
     onSideStripChanged: {
         const grew = sideStrip - lastSideStrip
         lastSideStrip = sideStrip
-        if (sized && visibility !== Window.Maximized && !fullscreenGeometry)
+        if (sized && visibility !== Window.Maximized && !fullscreenGeometry && !controllerVisible && !changingControlBounds)
             width = Math.max(minimumWidth, width + grew)
     }
 
@@ -613,14 +672,17 @@ Window {
     }
 
     onClosing: {
-        if (info.app && sized && !fullscreenGeometry)
-            Mirror.saveGeometry(mirrorKey, x, y, width, height)
+        if (info.app && sized && !fullscreenGeometry) {
+            const bounds = pictureBounds.width > 0 ? pictureBounds : Qt.rect(x, y, width, height)
+            Mirror.saveGeometry(mirrorKey, bounds.x, bounds.y, bounds.width, bounds.height)
+        }
         Keymap.close(mirrorKey)
         Mirror.stop(mirrorKey)
     }
 
     VideoView {
         id: video
+        visible: !win.controllerVisible
         // The toolbar preference names a physical edge, even in Arabic.
         LayoutMirroring.enabled: false
         anchors.fill: parent
@@ -688,6 +750,7 @@ Window {
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
             cursorShape: win.canControl ? Qt.PointingHandCursor : Qt.ArrowCursor
             property bool down: false
+            property point lastPoint: Qt.point(0.5, 0.5)
             property double lastMove: 0
             // Buttons key mapping holds as fingers (#739), until they're let go.
             property int mappedButtons: 0
@@ -739,6 +802,7 @@ Window {
                 if (mouse.button === Qt.MiddleButton) { Mirror.press(win.mirrorKey, "home"); return }
                 if (!p.inside) return
                 down = true
+                lastPoint = Qt.point(p.x, p.y)
                 Mirror.touch(win.mirrorKey, "down", p.x, p.y)
             }
             onDoubleClicked: (mouse) => {
@@ -755,6 +819,7 @@ Window {
                 if (now - lastMove < 16) return
                 lastMove = now
                 const p = video.at(mouse.x, mouse.y)
+                lastPoint = Qt.point(p.x, p.y)
                 Mirror.touch(win.mirrorKey, "move", p.x, p.y)
             }
             onReleased: (mouse) => {
@@ -1159,7 +1224,7 @@ Window {
             : Math.max(gripHandle.visible ? gripHandle.height : 0, toolbarScroll.height) + 6
         radius: 20
         color: Qt.rgba(0, 0, 0, 0.68)
-        visible: win.phase === "showing" && video.frameSize.width > 0 && !win.editingKeys
+        visible: !win.controllerVisible && win.phase === "showing" && video.frameSize.width > 0 && !win.editingKeys
             && (win.fullscreen ? win.fullscreenToolbarHovered || fullscreenToolbarTimer.running
                               : !Preferences.hideMirrorToolbar)
         onVisibleChanged: if (!visible) toolbarMenu.close(false)
@@ -1167,6 +1232,7 @@ Window {
             || recordBtn.activeFocus || stayAwakeBtn.activeFocus || screenOffBtn.activeFocus || rotateBtn.activeFocus || soundBtn.activeFocus
             || backBtn.activeFocus || homeBtn.activeFocus || recentsBtn.activeFocus || hideToolbarBtn.activeFocus
             || fullscreenBtn.activeFocus || darkBtn.activeFocus || pinBtn.activeFocus || moreBtn.activeFocus || keysBtn.activeFocus
+            || pauseVideoBtn.activeFocus || hidePictureBtn.activeFocus
         // Only while it's wanted: it sits over the app's own top bar (#340).
         // Recording and a dark phone screen show in the window's title instead.
         opacity: win.fullscreen || win.strip > 0 || win.sideStrip > 0 || topZoneHover.hovered || toolbarHover.hovered
@@ -1445,11 +1511,29 @@ Window {
                 IconButton {
                     id: soundBtn
                     // Muted, no sound comes in: this brings it back.
-                    visible: win.info.sound === true || (Mirror.muted && !win.info.app)
-                    iconPath: Mirror.muted ? Icons.soundOff : Icons.speaker
+                    visible: win.info.sound === true || win.info.canRouteSound === true
+                    iconPath: win.info.sound === true ? Icons.speaker : Icons.soundOff
                     iconColor: "white"
-                    label: Mirror.muted ? qsTr("Play the phone's sound here") : qsTr("Play the sound on the phone")
-                    onClicked: Mirror.toggleSound()
+                    label: win.info.sound === true ? qsTr("Play the sound on the phone") : qsTr("Play the phone's sound here")
+                    onClicked: Mirror.setSoundRoute(win.mirrorKey, win.info.sound !== true)
+                }
+                IconButton {
+                    id: pauseVideoBtn
+                    readonly property bool shown: win.canPauseVideo
+                    visible: shown
+                    iconPath: Icons.pause
+                    iconColor: "white"
+                    label: qsTr("Pause video transmission")
+                    onClicked: Mirror.setPictureMode(win.mirrorKey, "paused")
+                }
+                IconButton {
+                    id: hidePictureBtn
+                    readonly property bool shown: true
+                    visible: !win.compactToolbar
+                    iconPath: Icons.video
+                    iconColor: "white"
+                    label: qsTr("Hide picture only (video still streams)")
+                    onClicked: Mirror.setPictureMode(win.mirrorKey, "hidden")
                 }
                 IconButton {
                     id: hideToolbarBtn
@@ -1754,7 +1838,7 @@ Window {
 
                     Repeater {
                         model: toolbarMenu.withActions
-                            ? [saveShotBtn, dragOutBtn, darkBtn, flexibleBtn, stayAwakeBtn, screenOffBtn, rotateBtn, lockBtn, pinBtn, hideToolbarBtn]
+                            ? [saveShotBtn, dragOutBtn, darkBtn, flexibleBtn, stayAwakeBtn, screenOffBtn, rotateBtn, lockBtn, pinBtn, hidePictureBtn, hideToolbarBtn]
                             : []
                         delegate: ToolbarMenuRow {
                             required property var modelData
@@ -1930,7 +2014,7 @@ Window {
         anchors.fill: parent
         // Not while a file from this window's tray is being dragged out: it
         // would go straight back to the phone.
-        enabled: win.phase === "showing" && win.info.online === true && !dragTray.dragging
+        enabled: !win.controllerVisible && win.phase === "showing" && win.info.online === true && !dragTray.dragging
 
         function localUrls(drag) {
             return drag.hasUrls && (drag.supportedActions & Qt.CopyAction)
@@ -2159,10 +2243,178 @@ Window {
         }
     }
 
+    FocusScope {
+        id: controller
+        objectName: "mirrorController"
+        anchors.fill: parent
+        visible: win.controllerVisible
+        z: 100
+        readonly property string device: win.info.device || ""
+        readonly property bool onPc: win.info.sound === true
+        readonly property var phoneVolume: {
+            if (!visible || !device || AppController.phoneTogglesRevision < 0)
+                return undefined
+            const raw = AppController.phoneToggles(device)
+            return raw ? JSON.parse(raw).volume : undefined
+        }
+        readonly property int volume: onPc && MediaList.revision >= 0
+            ? MediaList.phoneSoundVolume() : (phoneVolume === undefined ? -1 : phoneVolume)
+
+        function adjustVolume(step) {
+            if (volume < 0)
+                return
+            const level = Math.max(0, Math.min(100, volume + step))
+            if (onPc)
+                MediaList.setPhoneSoundVolume(level, true)
+            else
+                AppController.setPhoneToggle(device, "volume", String(level))
+        }
+
+        function skip(next) {
+            if (win.controllerReady && !skipDelay.running) {
+                Mirror.controllerSkip(win.mirrorKey, next)
+                skipDelay.start()
+            }
+        }
+
+        Timer { id: skipDelay; interval: 240 }
+
+        Keys.onPressed: (event) => {
+            if (event.key === Qt.Key_Up || event.key === Qt.Key_Down) {
+                if (!event.isAutoRepeat)
+                    controller.skip(event.key === Qt.Key_Down)
+                event.accepted = true
+            }
+        }
+
+        Rectangle { anchors.fill: parent; color: Theme.surface }
+
+        Column {
+            anchors.centerIn: parent
+            width: parent.width - 28
+            spacing: 8
+
+            Txt {
+                width: parent.width
+                text: win.info.title || win.deviceName
+                role: "title"
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+            }
+            Txt {
+                width: parent.width
+                text: win.info.online !== true ? qsTr("Phone disconnected")
+                    : win.info.notice ? win.info.notice
+                    : win.phase === "controlOnly" ? qsTr("Remote control only")
+                    : win.pictureMode === "hidden" ? qsTr("Picture hidden. Video is still streaming.")
+                    : win.pictureMode === "pausing" ? qsTr("Pausing video transmission…")
+                    : win.pictureMode === "resuming" ? qsTr("Restoring picture…")
+                    : win.pictureMode === "stopping" ? qsTr("Ending screen capture…")
+                    : win.pictureMode === "unconfirmed" ? qsTr("Video state unconfirmed. Try again.")
+                    : qsTr("Video transmission paused")
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                color: Theme.surfaceContentVariant
+            }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 4
+                IconButton {
+                    objectName: "mirrorPreviousVideo"
+                    compact: true
+                    iconPath: Icons.arrowUp
+                    label: qsTr("Previous video (Up)")
+                    enabled: win.controllerReady
+                    onClicked: controller.skip(false)
+                }
+                IconButton {
+                    objectName: "mirrorPlayPause"
+                    compact: true
+                    tonal: true
+                    iconPath: win.info.playState === "playing" ? Icons.pause : Icons.play
+                    label: win.info.playState === "tap" ? qsTr("Play or pause by tapping the center of the video") : qsTr("Play or pause")
+                    enabled: win.controllerReady
+                    onClicked: Mirror.controllerPlayPause(win.mirrorKey)
+                }
+                IconButton {
+                    objectName: "mirrorNextVideo"
+                    compact: true
+                    iconPath: Icons.arrowDown
+                    label: qsTr("Next video (Down)")
+                    enabled: win.controllerReady
+                    onClicked: controller.skip(true)
+                }
+                IconButton {
+                    compact: true
+                    iconPath: controller.onPc ? Icons.desktop : Icons.phone
+                    label: controller.onPc ? qsTr("Play sound on phone") : qsTr("Play sound on computer")
+                    enabled: win.info.online === true && !win.controllerBusy && (controller.onPc || win.info.canRouteSound === true)
+                    onClicked: Mirror.setSoundRoute(win.mirrorKey, !controller.onPc)
+                }
+                IconButton {
+                    compact: true
+                    text: "−"
+                    label: qsTr("Decrease volume")
+                    enabled: controller.volume >= 0 && win.info.online === true && !win.controllerBusy
+                    onClicked: controller.adjustVolume(-5)
+                }
+                Txt {
+                    visible: controller.volume >= 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: controller.volume + "%"
+                    color: Theme.surfaceContentVariant
+                }
+                IconButton {
+                    compact: true
+                    iconPath: Icons.plus
+                    label: qsTr("Increase volume")
+                    enabled: controller.volume >= 0 && win.info.online === true && !win.controllerBusy
+                    onClicked: controller.adjustVolume(5)
+                }
+            }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 6
+                IconButton {
+                    objectName: "mirrorRestorePicture"
+                    compact: true
+                    filled: true
+                    text: win.phase === "controlOnly" ? qsTr("Start mirroring") : qsTr("Show picture")
+                    enabled: win.info.online === true && !win.controllerBusy
+                    onClicked: {
+                        if (win.phase === "controlOnly")
+                            Mirror.start(controller.device)
+                        else
+                            Mirror.setPictureMode(win.mirrorKey, "visible")
+                    }
+                }
+                IconButton {
+                    compact: true
+                    visible: win.canPauseVideo && (win.pictureMode === "hidden" || win.pictureMode === "unconfirmed")
+                    iconPath: Icons.pause
+                    label: qsTr("Pause video transmission")
+                    enabled: win.info.online === true
+                    onClicked: Mirror.setPictureMode(win.mirrorKey, "paused")
+                }
+                IconButton {
+                    objectName: "mirrorKeepControl"
+                    compact: true
+                    visible: !win.info.app && win.phase !== "controlOnly" && win.info.hdc !== true
+                    iconPath: Icons.stopSquare
+                    label: qsTr("End mirroring and keep control")
+                    enabled: win.controllerReady && win.info.recording !== true
+                    onClicked: Mirror.stopVideoKeepControl(win.mirrorKey)
+                }
+            }
+        }
+    }
+
     // Before the picture: waiting for the phone, or why it ended.
     Rectangle {
         anchors.fill: parent
-        visible: win.phase !== "showing" || video.frameSize.width <= 0
+        visible: !win.controllerVisible && (win.phase !== "showing" || video.frameSize.width <= 0)
         color: Theme.surface
         Column {
             anchors.centerIn: parent

@@ -68,7 +68,7 @@ fn screen_state(device: DeviceId) -> &'static str {
         Some(crate::mirror::Phase::Asking) => "asking",
         Some(crate::mirror::Phase::Showing) => "showing",
         Some(crate::mirror::Phase::Ended(_)) => "ended",
-        None => "off",
+        Some(crate::mirror::Phase::ControlOnly) | None => "off",
     }
 }
 

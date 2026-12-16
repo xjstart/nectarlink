@@ -4608,7 +4608,7 @@ class Core(context: Context, private val scope: CoroutineScope) : EventListener 
         /** Offered so a PC can back up texts and calls once it's allowed (docs/protocol/backup.md). */
         const val BACKUP_CAPABILITY = "backup.read"
 
-        val CLIPBOARD_CAPABILITIES = listOf("clip.write", "clip.share", "mirror.capture", "mirror.view")
+        val CLIPBOARD_CAPABILITIES = listOf("clip.write", "clip.share", "mirror.capture", "mirror.view", "mirror.video.pause")
         /** With access to the phone's photos. */
         val PHOTO_CAPABILITIES = listOf("photos.read", "photos.trash-check")
     }

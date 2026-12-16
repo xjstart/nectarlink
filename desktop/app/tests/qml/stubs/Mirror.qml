@@ -14,6 +14,7 @@ QtObject {
     property var hdcCalls: []
     property var lastResize: null
     property var presses: []
+    property var controllerCalls: []
     // Text sent to the phone, in order.
     property var texts: []
     // Windows that asked their phone to turn control on.
@@ -99,6 +100,18 @@ QtObject {
     function setScreenOff(key, on) {}
     function rotate(key, landscape) {}
     function toggleSound() {}
+    function setPictureMode(key, mode) {
+        controllerCalls = controllerCalls.concat([["picture", mode]])
+        windows = JSON.stringify(JSON.parse(windows).map(w => w.key === key ? Object.assign(w, { pictureMode: mode }) : w))
+    }
+    function stopVideoKeepControl(key) {
+        controllerCalls = controllerCalls.concat([["controlOnly", key]])
+        windows = JSON.stringify(JSON.parse(windows).map(w => w.key === key
+            ? Object.assign(w, { pictureMode: "visible", phase: "controlOnly" }) : w))
+    }
+    function controllerSkip(key, next) { controllerCalls = controllerCalls.concat([["skip", next]]) }
+    function controllerPlayPause(key) { controllerCalls = controllerCalls.concat([["playPause", key]]) }
+    function setSoundRoute(key, onPc) { controllerCalls = controllerCalls.concat([["sound", onPc]]) }
 
     // What SettingsPage and HomePage read (tst_settingspage, tst_homepage).
     property string keepScreenOffPhones: "[]"

@@ -700,7 +700,7 @@ fn registry() -> Vec<(&'static str, Check, Typed)> {
         NotificationConversation, NotificationAction, Notification, NotifySnapshot, ChatMessage, ChatEdit,
         ChatDelete, NotifyHide, NotifyHold, NotifyKey, NotifyAction, MediaPlayer, MediaState, MediaCommand,
         WatchFile, MediaFileRead, MediaFileMeta, MediaWatch, PcPower, PcWakeInfo, WakeRelay, AudioPcmFrame,
-        MirrorStart, MirrorPower, MirrorRotate, MirrorSound, MirrorVolume, MirrorSession, MirrorStop,
+        MirrorStart, MirrorPower, MirrorRotate, MirrorSound, MirrorVideoPause, MirrorVolume, MirrorSession, MirrorStop,
         MirrorOpenNotification,
         MirrorNotice, MirrorDisplay, MirrorDisplays, MirrorWindow, MirrorWindows, MirrorResize, PhoneApp,
         AppUninstall, AppManage, AppsQuery, PhoneApps,

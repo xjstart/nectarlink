@@ -1626,6 +1626,10 @@ pub fn open_signed_feed(envelope: Vec<u8>) -> Option<String> {
 
 #[uniffi::export]
 impl MirrorStream {
+    pub fn set_video_paused(&self, paused: bool) -> bool {
+        self.0.set_video_paused(paused)
+    }
+
     /// Hands over a packet without waiting (a config packet waits for room).
     pub fn send(&self, kind: VideoPacketKind, time_us: u64, data: Vec<u8>) -> MirrorSendResult {
         let kind = match kind {
@@ -3622,6 +3626,7 @@ pub trait Platform: Send + Sync {
     fn mirror_stop_requested(&self, pc_id: String, session: u32);
     /// The PC needs a keyframe.
     fn mirror_keyframe_requested(&self, pc_id: String, session: u32);
+    fn mirror_video_pause(&self, pc_id: String, session: u32, paused: bool) -> bool;
     /// The PC clicked a notification (its key) of the app in its window
     /// `session`, which is open: open its screen there. Must return quickly.
     fn mirror_open_notification(&self, pc_id: String, session: u32, key: String);
@@ -4046,6 +4051,9 @@ impl core::Platform for PlatformAdapter {
     }
     fn mirror_keyframe_requested(&self, peer: &DeviceId, session: u32) {
         self.0.mirror_keyframe_requested(peer.to_string(), session);
+    }
+    fn mirror_video_pause(&self, peer: &DeviceId, session: u32, paused: bool) -> bool {
+        self.0.mirror_video_pause(peer.to_string(), session, paused)
     }
     fn mirror_open_notification(&self, peer: &DeviceId, session: u32, key: &str) {
         self.0.mirror_open_notification(peer.to_string(), session, key.to_owned());

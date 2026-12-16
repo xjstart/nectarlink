@@ -333,6 +333,9 @@ internal class PhonePlatform(
     override fun mirrorKeyframeRequested(pcId: String, session: UInt) =
         if (session == SCREEN) MirrorService.keyframe(pcId) else appWindows.keyframe(pcId, session)
 
+    override fun mirrorVideoPause(pcId: String, session: UInt, paused: Boolean): Boolean =
+        if (session == SCREEN) MirrorService.setVideoPaused(pcId, paused) else appWindows.setVideoPaused(pcId, session, paused)
+
     override fun mirrorOpenNotification(pcId: String, session: UInt, key: String) {
         appWindows.openNotification(pcId, session, key)
     }

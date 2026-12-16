@@ -22,6 +22,7 @@ windows of their own (§6).
 | `mirror.audio.playback` | phone | Shares the sound of apps that allow it while mirrored (Android 10+) |
 | `mirror.audio` | phone | Shares all its sound while mirrored (planned, Elevated) |
 | `mirror.sound` | phone | Shares its sound on its own, without the screen (`sound_only`, §5) |
+| `mirror.video.pause` | phone | Pauses and resumes video transmission for one live mirror while its display, audio and input keep running |
 | `mirror.virtual_display` | phone | Runs apps on displays of their own, shown in windows on the PC (Elevated, Android 11+) |
 | `mirror.notification_link` | phone | Opens a notification's own screen in its app's window (`notification_key`, `mirror.open_notification`, §6; Elevated, Android 12+) |
 | `mirror.apps.manage` | phone | Looks after its apps for a PC: App info, Force stop, Clear storage, Turn off and on (Elevated, the main user only; §6.1) |
@@ -113,6 +114,10 @@ means 0, so PCs and phones that predate sessions work as before.
 - `mirror.sound` (PC → phone, `on`): stop sending the phone's sound to the PC
   so the phone plays it again, or start again. A phone from before this
   message answers `UNSUPPORTED`.
+- `mirror.video.pause` (PC → phone, `{session, paused}`) pauses or resumes
+  pictures for an existing session. A phone advertising `mirror.video.pause`
+  replies `ok` after applying it. The stream can still carry format updates.
+  After resuming, the first picture is a fresh keyframe.
 - `mirror.volume` (either way, `level` 0 to 100): how loud the PC plays the
   phone's sound, apart from the PC's own volume (#577). The PC sends it when
   its slider moves and when the sound starts; the phone sends it when its

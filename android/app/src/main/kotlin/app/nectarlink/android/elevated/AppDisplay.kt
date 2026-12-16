@@ -15,6 +15,7 @@ import android.view.Surface
 import app.nectarlink.android.mirror.EncoderSize
 import java.io.DataOutputStream
 import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * An app in a window of its own (Elevated): a virtual display of its own,
@@ -102,7 +103,6 @@ class AppDisplay(
             if (!fullScreen) {
                 hideIme(displayId)
             }
-            codecForKeyframes = first.codec
             writeConfig(data, curW, curH, displayId, first.codecName)
             if (!fullScreen) {
                 stayInteractive(displayId)
@@ -133,7 +133,6 @@ class AppDisplay(
                     size = Triple(curW, curH, curDpi)
                     continue
                 }
-                codecForKeyframes = null
                 runCatching { activeCodec.stop() }
                 runCatching { activeCodec.release() }
                 codec = null
@@ -142,7 +141,6 @@ class AppDisplay(
                 val next = createEncoder(newW, newH)
                 codec = next.codec
                 surface = next.surface
-                codecForKeyframes = next.codec
                 made.resize(next.width, next.height, newDpi)
                 made.surface = next.surface
                 askedW = newW
@@ -166,7 +164,6 @@ class AppDisplay(
                 forceDensity(fullScreen, displayId, null)
             }
             running = false
-            codecForKeyframes = null
             runCatching { codec?.stop() }
             runCatching { codec?.release() }
             runCatching { surface?.release() }
@@ -206,17 +203,12 @@ class AppDisplay(
         nextSize = Triple(w, h, newDpi)
     }
 
-    @Volatile private var codecForKeyframes: MediaCodec? = null
+    private val keyframeWanted = AtomicBoolean(false)
     private val keyframeAsks = app.nectarlink.android.mirror.KeyframeAsks()
 
     /** The PC's decoder lost its place: a keyframe next. */
     fun requestKeyframe() {
-        val codec = codecForKeyframes ?: return
-        // Every frame dropped on a slow link asks again; the next one asked after the interval goes through.
-        if (!keyframeAsks.take(android.os.SystemClock.elapsedRealtime())) return
-        runCatching {
-            codec.setParameters(android.os.Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
-        }
+        keyframeWanted.set(true)
     }
 
     private fun mimeForCodec(name: String): String = when (name.lowercase()) {
@@ -305,6 +297,13 @@ class AppDisplay(
         var parameters = ByteArray(0)
         while (running && nextSize == null) {
             followAppOrientation()
+            // A resume may ask just after another keyframe. Keep that request until the encoder can take it.
+            if (keyframeWanted.get() && keyframeAsks.take(android.os.SystemClock.elapsedRealtime())) {
+                keyframeWanted.set(false)
+                runCatching {
+                    codec.setParameters(android.os.Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) })
+                }
+            }
             val index = codec.dequeueOutputBuffer(info, 50_000)
             if (index < 0) continue
             val buffer = codec.getOutputBuffer(index)

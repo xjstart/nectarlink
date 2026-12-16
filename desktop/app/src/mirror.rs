@@ -20,8 +20,8 @@ use std::{
 
 use cxx_qt_lib::{QList, QString, QStringList, QUrl};
 use nectarlink_core::{
-    DeviceId, Error, LinkState, MIRROR_SCREEN, MirrorAudioConfig, MirrorConfig, MirrorSink, MirrorStart,
-    NodeEvent,
+    DeviceId, Error, LinkState, MIRROR_SCREEN, MediaAction, MirrorAudioConfig, MirrorConfig, MirrorInput,
+    MirrorSink, MirrorStart, NodeEvent, TouchAction,
 };
 
 use crate::{
@@ -219,8 +219,36 @@ pub enum Phase {
     /// app starting).
     Asking,
     Showing,
+    /// The phone is still controlled after the screen capture ended.
+    ControlOnly,
     /// It ended; the reason for the window, if any.
     Ended(Option<String>),
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PictureMode {
+    #[default]
+    Visible,
+    Hidden,
+    Pausing,
+    Paused,
+    Resuming,
+    Unconfirmed,
+    Stopping,
+}
+
+impl PictureMode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Visible => "visible",
+            Self::Hidden => "hidden",
+            Self::Pausing => "pausing",
+            Self::Paused => "paused",
+            Self::Resuming => "resuming",
+            Self::Unconfirmed => "unconfirmed",
+            Self::Stopping => "stopping",
+        }
+    }
 }
 
 /// A mirroring the PC asked for.
@@ -390,6 +418,8 @@ impl<T> AppCache<T> {
 #[derive(Debug)]
 struct State {
     windows: HashMap<Window, Shown>,
+    pictures: HashMap<Window, PictureMode>,
+    sound_routes: HashMap<DeviceId, bool>,
     /// See [`take_focus_request`].
     focus_requested: Option<Window>,
     /// Most recently focused or interacted-with mirror window.
@@ -493,14 +523,18 @@ impl State {
 /// The phone's sound comes with its app windows (#121): it starts with the
 /// first one and stops with the last, unless the screen's window has it.
 fn follow_app_windows(device: DeviceId) {
-    let (apps, screen) = state(|s| (s.has_window(&device, false), s.has_window(&device, true)));
-    crate::phone_sound::for_app_windows(device, apps && !screen);
+    let (apps, screen, sound_on_pc) = state(|s| {
+        (s.has_window(&device, false), s.has_window(&device, true), s.sound_routes.get(&device).copied())
+    });
+    crate::phone_sound::for_app_windows(device, apps && !screen && sound_on_pc.unwrap_or(!muted()));
 }
 
 impl Default for State {
     fn default() -> Self {
         Self {
             windows: HashMap::new(),
+            pictures: HashMap::new(),
+            sound_routes: HashMap::new(),
             focus_requested: None,
             active_window: None,
             last_focus_clip: None,
@@ -578,6 +612,7 @@ pub fn muted() -> bool {
 
 pub fn set_muted(muted: bool) {
     MUTED.store(muted, Ordering::Relaxed);
+    state(|s| s.sound_routes.clear());
     core_host::host().hub.changed(Changes::MIRROR);
     // Muted here, it plays on the phone instead (#178).
     let Some(node) = core_host::node() else { return };
@@ -593,6 +628,66 @@ pub fn set_muted(muted: bool) {
             }
         }
     });
+}
+
+pub(crate) fn accepts_sound(device: &DeviceId) -> bool {
+    state(|s| s.sound_routes.get(device).copied()).unwrap_or(!muted())
+}
+
+pub fn set_sound_route(window: Window, on_pc: bool) {
+    let Some(Phase::Showing | Phase::ControlOnly) = phase(&window) else { return };
+    let Some(node) = core_host::node() else { return };
+    state(|s| s.sound_routes.insert(window.device, on_pc));
+    core_host::host().hub.changed(Changes::MIRROR);
+    if is_showing_screen(window.device) {
+        core_host::spawn(async move {
+            if let Err(e) = node.mirror_sound(window.device, on_pc).await {
+                tracing::debug!(error = %e, "can't move the phone's sound");
+                set_notice(window, tr!("Mirror", "Sound output couldn't be changed."));
+            }
+        });
+    } else {
+        crate::phone_sound::set_on(window.device, on_pc);
+    }
+}
+
+fn controller_player(window: Window) -> Option<crate::state::PlayerView> {
+    let app_key = state(|s| s.windows.get(&window).and_then(|shown| shown.pkg.clone()));
+    // Use a media session only when this window identifies the app in the main profile.
+    let Some((package, None)) = app_key.as_deref().and_then(nectarlink_core::parse_app_key) else {
+        return None;
+    };
+    core_host::host().hub.read(|s| {
+        let mut players = s
+            .media
+            .iter()
+            .filter(|p| p.device == window.device && p.player.id.split('#').next() == Some(package));
+        let player = players.next()?;
+        if players.next().is_some() {
+            return None;
+        }
+        let action = if player.player.playing { MediaAction::Pause } else { MediaAction::Play };
+        player.player.actions.iter().any(|a| a == action.as_str()).then(|| player.clone())
+    })
+}
+
+pub fn controller_play_state(window: Window) -> &'static str {
+    controller_player(window).map_or("tap", |p| if p.player.playing { "playing" } else { "paused" })
+}
+
+pub fn controller_play_pause(window: Window) {
+    if !controller_input_ready(&window) {
+        return;
+    }
+    if let Some(player) = controller_player(window) {
+        crate::media::toggle_play_pause(player);
+    } else {
+        controller_gesture(window, ControlGesture::Tap);
+    }
+}
+
+pub fn controller_skip(window: Window, next: bool) {
+    controller_gesture(window, if next { ControlGesture::Next } else { ControlGesture::Previous });
 }
 
 /// Whether `device`'s sound is coming in.
@@ -1118,6 +1213,9 @@ fn state<T>(f: impl FnOnce(&mut State) -> T) -> T {
 fn set_phase(window: Window, phase: Phase) {
     let showing = matches!(phase, Phase::Showing);
     let (showing, pending_notification) = state(|s| {
+        if !showing {
+            s.pictures.remove(&window);
+        }
         // A share with no window here (the phone's sound on its own, or the
         // webcam's) never becomes the active window.
         let showing = showing && s.windows.contains_key(&window);
@@ -1151,6 +1249,85 @@ fn set_phase(window: Window, phase: Phase) {
 /// Where a mirroring stands (`None`: not asked, or closed).
 pub fn phase(window: &Window) -> Option<Phase> {
     state(|s| s.windows.get(window).map(|w| w.phase.clone()))
+}
+
+pub fn picture_mode(window: &Window) -> PictureMode {
+    state(|s| s.pictures.get(window).copied().unwrap_or_default())
+}
+
+pub fn set_picture_mode(window: Window, target: PictureMode) {
+    let Some(node) = core_host::node() else { return };
+    let current = picture_mode(&window);
+    if phase(&window) != Some(Phase::Showing) {
+        return;
+    }
+    let pending = match (current, target) {
+        (PictureMode::Visible, PictureMode::Hidden) | (PictureMode::Hidden, PictureMode::Visible) => target,
+        (PictureMode::Visible | PictureMode::Hidden | PictureMode::Unconfirmed, PictureMode::Paused)
+            if !is_recording(&window)
+                && node.peer_offers(window.device, nectarlink_core::MIRROR_VIDEO_PAUSE) =>
+        {
+            PictureMode::Pausing
+        }
+        (PictureMode::Paused | PictureMode::Unconfirmed, PictureMode::Visible) => PictureMode::Resuming,
+        _ => return,
+    };
+    state(|s| s.pictures.insert(window, pending));
+    core_host::host().hub.changed(Changes::MIRROR);
+    if pending == target {
+        return;
+    }
+    if pending == PictureMode::Resuming {
+        ffi::video_clear(&window.key());
+    }
+    let attempt = current_attempt(window);
+    core_host::spawn(async move {
+        let result =
+            node.mirror_video_pause(window.device, window.session, target == PictureMode::Paused).await;
+        if current_attempt(window) != attempt {
+            return;
+        }
+        let updated = state(|s| {
+            if s.pictures.get(&window) != Some(&pending) {
+                return false;
+            }
+            s.pictures.insert(window, if result.is_ok() { target } else { PictureMode::Unconfirmed });
+            true
+        });
+        if updated {
+            core_host::host().hub.changed(Changes::MIRROR);
+        }
+    });
+}
+
+pub fn stop_video_keep_control(window: Window) {
+    if window.session != MIRROR_SCREEN
+        || phase(&window) != Some(Phase::Showing)
+        || crate::hdc::controls(&window)
+        || is_recording(&window)
+        || matches!(
+            picture_mode(&window),
+            PictureMode::Pausing | PictureMode::Resuming | PictureMode::Stopping
+        )
+    {
+        return;
+    }
+    let Some(node) = core_host::node() else { return };
+    let retain_sound = state(|s| s.sound_routes.get(&window.device).copied())
+        .unwrap_or_else(|| !muted() && has_sound(&window.device));
+    state(|s| s.pictures.insert(window, PictureMode::Stopping));
+    core_host::host().hub.changed(Changes::MIRROR);
+    core_host::spawn(async move {
+        node.mirror_stop(window.device, window.session).await;
+        if picture_mode(&window) != PictureMode::Stopping {
+            return;
+        }
+        ffi::video_clear(&window.key());
+        set_phase(window, Phase::ControlOnly);
+        if retain_sound {
+            crate::phone_sound::set_on(window.device, true);
+        }
+    });
 }
 
 /// The app window to bring to the front, once: a notification of its app
@@ -1764,7 +1941,11 @@ fn next_attempt(window: Window) -> u64 {
 }
 
 fn is_latest_attempt(window: Window, attempt: u64) -> bool {
-    ATTEMPTS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|a| a.get(&window)) == Some(&attempt)
+    current_attempt(window) == Some(attempt)
+}
+
+fn current_attempt(window: Window) -> Option<u64> {
+    ATTEMPTS.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|a| a.get(&window).copied())
 }
 
 fn request(window: Window, mut options: MirrorStart) {
@@ -1776,10 +1957,11 @@ fn request(window: Window, mut options: MirrorStart) {
         options.stay_awake = false;
         options.screen_off = false;
     }
-    if muted() {
+    if !accepts_sound(&window.device) {
         options.audio = false;
     }
     let attempt = next_attempt(window);
+    state(|s| s.pictures.remove(&window));
     let sound_stop = if window.session == MIRROR_SCREEN {
         crate::phone_sound::stop_before_screen(window.device)
     } else {
@@ -2108,6 +2290,7 @@ pub fn stop(window: Window) {
     clear_window_buffers(&window);
     state(|s| {
         s.windows.remove(&window);
+        s.pictures.remove(&window);
         s.notices.remove(&window);
         s.window_ended(&window.device);
     });
@@ -2298,6 +2481,9 @@ pub fn on_event(event: &NodeEvent) {
             let window = Window { device: *device, session: *session };
             stop_recording(window);
             clear_window_buffers(&window);
+            if picture_mode(&window) == PictureMode::Stopping || phase(&window) == Some(Phase::ControlOnly) {
+                return;
+            }
             if *session == MIRROR_SCREEN {
                 let cleared_kb = state(|s| {
                     if s.keyboard_device == Some(*device) {
@@ -2759,24 +2945,90 @@ pub fn input(window: Window, input: nectarlink_core::MirrorInput) {
         crate::hdc::input(window, input);
         return;
     }
-    static QUEUE: std::sync::OnceLock<
-        tokio::sync::mpsc::UnboundedSender<(Window, nectarlink_core::MirrorInput)>,
-    > = std::sync::OnceLock::new();
-    let queue = QUEUE.get_or_init(|| {
-        let (queue, mut inputs) =
-            tokio::sync::mpsc::unbounded_channel::<(Window, nectarlink_core::MirrorInput)>();
+    let _ = input_queue().send((window, QueuedInput::Event(input)));
+}
+
+#[derive(Clone, Copy)]
+enum ControlGesture {
+    Previous,
+    Next,
+    Tap,
+}
+
+enum QueuedInput {
+    Event(MirrorInput),
+    Gesture(ControlGesture),
+}
+
+fn controller_input_ready(window: &Window) -> bool {
+    matches!(phase(window), Some(Phase::Showing | Phase::ControlOnly))
+        && picture_mode(window) != PictureMode::Stopping
+}
+
+fn controller_gesture(window: Window, gesture: ControlGesture) {
+    if controller_input_ready(&window) {
+        let _ = input_queue().send((window, QueuedInput::Gesture(gesture)));
+    }
+}
+
+fn input_queue() -> &'static tokio::sync::mpsc::UnboundedSender<(Window, QueuedInput)> {
+    static QUEUE: OnceLock<tokio::sync::mpsc::UnboundedSender<(Window, QueuedInput)>> = OnceLock::new();
+    QUEUE.get_or_init(|| {
+        let (queue, mut inputs) = tokio::sync::mpsc::unbounded_channel::<(Window, QueuedInput)>();
         core_host::spawn(async move {
             while let Some((window, input)) = inputs.recv().await {
-                if let Some(node) = core_host::node()
-                    && let Err(e) = node.mirror_input(window.device, window.session, input).await
-                {
+                let Some(node) = core_host::node() else { continue };
+                let result = match input {
+                    QueuedInput::Event(input) => {
+                        node.mirror_input(window.device, window.session, input).await
+                    }
+                    QueuedInput::Gesture(gesture) if controller_input_ready(&window) => {
+                        send_control_gesture(&node, window, gesture).await
+                    }
+                    QueuedInput::Gesture(_) => continue,
+                };
+                if let Err(e) = result {
                     tracing::debug!(error = %e, "input didn't reach the phone");
                 }
             }
         });
         queue
-    });
-    let _ = queue.send((window, input));
+    })
+}
+
+async fn send_control_gesture(
+    node: &nectarlink_core::Node,
+    window: Window,
+    gesture: ControlGesture,
+) -> nectarlink_core::Result<()> {
+    let (start, end, steps) = match gesture {
+        ControlGesture::Previous => (0.27, 0.74, 6),
+        ControlGesture::Next => (0.74, 0.27, 6),
+        ControlGesture::Tap => (0.5, 0.5, 0),
+    };
+    let hdc = crate::hdc::controls(&window);
+    let send = |action, y| async move {
+        let input = MirrorInput::Touch { action, x: 0.5, y, pointer: 0 };
+        if hdc {
+            crate::hdc::input(window, input);
+            Ok(())
+        } else {
+            node.mirror_input(window.device, window.session, input).await
+        }
+    };
+    send(TouchAction::Down, start).await?;
+    let mut last = start;
+    for step in 1..=steps {
+        tokio::time::sleep(Duration::from_millis(25)).await;
+        if !controller_input_ready(&window) {
+            break;
+        }
+        last = start + (end - start) * step as f32 / steps as f32;
+        if send(TouchAction::Move, last).await.is_err() {
+            break;
+        }
+    }
+    send(TouchAction::Up, last).await
 }
 
 /// Resolves the currently active or showing mirror window.
@@ -3622,7 +3874,7 @@ impl MirrorSink for Sink {
         {
             tracing::debug!(error = %e, "mirror recording audio packet failed");
         }
-        if muted() {
+        if !accepts_sound(&self.window.device) {
             return;
         }
         // After the recording, which keeps the phone's own level.

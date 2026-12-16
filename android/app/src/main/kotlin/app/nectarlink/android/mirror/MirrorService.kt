@@ -30,6 +30,7 @@ import app.nectarlink.android.elevated.AppDisplay
 import app.nectarlink.android.elevated.ElevatedDisplayStream
 import app.nectarlink.android.service.ForegroundServiceStart
 import app.nectarlink.core.MirrorEndReason
+import app.nectarlink.core.MirrorStream
 import app.nectarlink.services.client.NectarlinkServiceContract
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +65,7 @@ class MirrorService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private var projection: MediaProjection? = null
     private var encoder: ScreenEncoder? = null
+    @Volatile private var videoStream: MirrorStream? = null
     @Volatile private var elevatedSocket: ElevatedDisplayStream? = null
     /** Opening the helper's screen stream (off the main thread), before [elevatedSocket] is set. */
     @Volatile private var elevatedStarting = false
@@ -75,6 +77,7 @@ class MirrorService : Service() {
     private var resizeChannel: Channel<Triple<Int, Int, Int>>? = null
     private var resizeJob: Job? = null
     private var sound: SoundCapture? = null
+    @Volatile private var soundWanted = false
     private var audioDeviceCallback: AudioDeviceCallback? = null
     @Volatile private var pcId: String? = null
     private var stayAwake: Boolean = false
@@ -124,6 +127,7 @@ class MirrorService : Service() {
         stayAwake = intent.getBooleanExtra(EXTRA_STAY_AWAKE, false)
         screenOff = intent.getBooleanExtra(EXTRA_SCREEN_OFF, false)
         soundOnly = intent.getBooleanExtra(EXTRA_SOUND_ONLY, false)
+        soundWanted = audio
         noPrompt = soundOnly && intent.getBooleanExtra(EXTRA_NO_PROMPT, false)
 
         if (isElevated) {
@@ -221,10 +225,11 @@ class MirrorService : Service() {
             val preferredCodec = core.mirrorCodecs(pc).firstOrNull() ?: "h264"
             main.post {
                 val running = projection
-                if (running == null) {
+                if (running == null || pcId != pc || current !== this@MirrorService || stoppedFor != null) {
                     stream.end()
                     return@post
                 }
+                videoStream = stream
                 encoder = ScreenEncoder(this@MirrorService, running, stream, maxSize, fps, bitrate, preferredCodec) {
                     main.post { stopSharing() }
                 }.also { it.start() }
@@ -351,12 +356,20 @@ class MirrorService : Service() {
             }
             return
         }
-        if (request.audio && SoundCapture.canCapture(this@MirrorService)) startSound(core, pc)
         var gotConfig = false
         // What ended the helper's stream, when it ended by itself.
         var seen: MirrorEndReason? = null
         var streamClosed = false
         try {
+            val accepted = withContext(Dispatchers.Main.immediate) {
+                if (elevatedSocket !== socket || pcId != pc || current !== this@MirrorService || stoppedFor != null) {
+                    return@withContext false
+                }
+                videoStream = stream
+                true
+            }
+            if (!accepted) return
+            if (request.audio && SoundCapture.canCapture(this@MirrorService)) startSound(core, pc)
             val input = java.io.DataInputStream(socket.inputStream.buffered(1 shl 16))
             while (elevatedSocket === socket) {
                 val length = input.readInt()
@@ -533,7 +546,7 @@ class MirrorService : Service() {
             val running = projection
             if ((running == null &&
                     !app.nectarlink.android.elevated.Elevated.hasCapability(NectarlinkServiceContract.CAP_DEVICE_AUDIO)) ||
-                pcId != pc
+                pcId != pc || !soundWanted || sound != null
             ) {
                 stream.end()
                 endSharing()
@@ -618,12 +631,14 @@ class MirrorService : Service() {
         // a start that arrives meanwhile still queues behind this session (#893).
         val socket = elevatedSocket
         elevatedSocket = null
+        videoStream = null
         socket?.let { runCatching { it.close() } }
         stoppedPc?.let { SoftKeyboardHider.onSessionEnded(it) }
         releaseRotation()
         stayAwake = false
         screenOff = false
         soundOnly = false
+        soundWanted = false
         noPrompt = false
         elevatedStarting = false
         _session.value = MirrorSession()
@@ -865,20 +880,29 @@ class MirrorService : Service() {
             service.requestElevatedKeyframe()
         }
 
+        fun setVideoPaused(pcId: String, paused: Boolean): Boolean {
+            val service = current?.takeIf { it.pcId == pcId } ?: return false
+            if (service.videoStream?.setVideoPaused(paused) != true) return false
+            if (!paused) keyframe(pcId)
+            return true
+        }
+
         /** Updates keep-awake and screen-off state while mirroring to [pcId]. */
         /** Sends the sound to the PC, or stops so the phone plays it again (#178). */
         fun setSound(pcId: String, on: Boolean) {
             val service = current ?: return
             service.main.post {
                 if (service.pcId != pcId || service.soundOnly) return@post
+                service.soundWanted = on
                 if (on) {
                     if (service.sound == null) {
                         val core = (service.application as NectarlinkApplication).core
                         service.scope.launch { service.startSound(core, pcId) }
                     }
                 } else {
-                    service.sound?.stop()
+                    val capture = service.sound
                     service.sound = null
+                    capture?.stop()
                     service.stopAudioOutputWatch()
                     PhoneQuiet.end(service)
                     service.applyPower()

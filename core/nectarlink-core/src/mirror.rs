@@ -27,9 +27,9 @@ use nectarlink_protocol::{
     messages::{
         AppManage, AppsQuery, MirrorAudioConfig, MirrorConfig, MirrorDisplay, MirrorDisplays, MirrorInput,
         MirrorNotice, MirrorOpenNotification, MirrorPower, MirrorResize, MirrorRotate, MirrorSession,
-        MirrorSound, MirrorStart, MirrorStop, MirrorVolume, MirrorWindow, MirrorWindows, PhoneApp, PhoneApps,
-        PointerAt, PointerEdge, PointerEnter, PointerMove, PointerScreen, StreamHeader, app_manage, mirror,
-        types,
+        MirrorSound, MirrorStart, MirrorStop, MirrorVideoPause, MirrorVolume, MirrorWindow, MirrorWindows,
+        PhoneApp, PhoneApps, PointerAt, PointerEdge, PointerEnter, PointerMove, PointerScreen, StreamHeader,
+        app_manage, mirror, types,
     },
     read_video_packet, video_packet_header, write_frame,
 };
@@ -297,6 +297,23 @@ pub(crate) async fn request_keyframe(session: &Session, mirroring: u32) {
     if let Ok(env) = Envelope::new(types::MIRROR_KEYFRAME, &MirrorSession { session: mirroring }) {
         let _ = session.send(env).await;
     }
+}
+
+pub(crate) async fn video_pause(
+    shared: &Shared,
+    session: &Session,
+    mirroring: u32,
+    paused: bool,
+) -> Result<()> {
+    if !shared.toggle_on(&session.peer, TOGGLE) {
+        return Err(Error::Denied);
+    }
+    if !shared.offers(&session.peer, mirror::VIDEO_PAUSE)? {
+        return Err(Error::Unsupported);
+    }
+    let env = Envelope::new(types::MIRROR_VIDEO_PAUSE, &MirrorVideoPause { session: mirroring, paused })?;
+    session.request(env, crate::session::REQUEST_TIMEOUT).await?.expect(types::OK)?;
+    Ok(())
 }
 
 /// Opens a notification's screen (`key`) in the phone's app window
@@ -1027,6 +1044,24 @@ pub(crate) async fn handle(shared: &Arc<Shared>, session: &Arc<Session>, env: &E
                 });
             }
         }
+        types::MIRROR_VIDEO_PAUSE => {
+            let request: MirrorVideoPause = env.body()?;
+            let reply = if !shared.we_offer(mirror::VIDEO_PAUSE) {
+                Envelope::error(ErrorCode::Unsupported, "video pause is unavailable")
+            } else if !shared.toggle_on(&peer, TOGGLE) || !shared.proximity_allows_now(&peer) {
+                Envelope::error(ErrorCode::Denied, "mirroring is not allowed")
+            } else if tokio::task::spawn_blocking(move || {
+                platform.mirror_video_pause(&peer, request.session, request.paused)
+            })
+            .await
+            .unwrap_or(false)
+            {
+                Envelope::empty(types::OK)
+            } else {
+                Envelope::error(ErrorCode::Unsupported, "no live video for this mirroring session")
+            };
+            session.send(reply.reply_to(env.id)).await?;
+        }
         types::MIRROR_KEYFRAME => {
             let MirrorSession { session: mirroring } = env.body()?;
             tokio::task::spawn_blocking(move || platform.mirror_keyframe_requested(&peer, mirroring));
@@ -1555,7 +1590,7 @@ pub(crate) struct StreamLog {
 /// A phone's video (or sound) stream to one PC.
 #[derive(Debug)]
 pub struct MirrorStream {
-    queue: mpsc::Sender<(PacketKind, u64, Vec<u8>)>,
+    queue: mpsc::Sender<QueuedPacket>,
     closed: Arc<AtomicBool>,
     /// Wakes the sending task when the stream is closed, so it finishes the
     /// stream even if no more packets come.
@@ -1566,9 +1601,26 @@ pub struct MirrorStream {
     resyncing: Mutex<bool>,
     /// Sound: each packet stands alone, so a dropped one needs no keyframe.
     audio: bool,
+    /// Odd generations are paused. Packets from earlier generations are stale.
+    video_generation: Arc<AtomicU64>,
     /// What the link was last measured to carry, in bits per second; 0 for
     /// nothing new (`link_rate`).
     link_rate: Arc<AtomicU64>,
+}
+
+type QueuedPacket = (PacketKind, u64, Vec<u8>, u64);
+
+fn send_in_generation(kind: PacketKind, queued: u64, current: u64, last_keyframe: &mut u64) -> bool {
+    if kind == PacketKind::Config {
+        return true;
+    }
+    if queued != current || current % 2 == 1 {
+        return false;
+    }
+    if kind == PacketKind::Keyframe {
+        *last_keyframe = current;
+    }
+    *last_keyframe == current
 }
 
 impl MirrorStream {
@@ -1578,6 +1630,10 @@ impl MirrorStream {
         if self.closed.load(Ordering::Acquire) {
             return MirrorSend::Closed;
         }
+        let generation = self.video_generation.load(Ordering::Acquire);
+        if generation % 2 == 1 && kind != PacketKind::Config {
+            return MirrorSend::Queued;
+        }
         {
             let resyncing = self.resyncing.lock().unwrap_or_else(|e| e.into_inner());
             if *resyncing && kind == PacketKind::Frame && !self.audio {
@@ -1585,9 +1641,9 @@ impl MirrorStream {
             }
         }
         let sent = if kind == PacketKind::Config {
-            self.queue.blocking_send((kind, time_us, data)).map_err(|_| ())
+            self.queue.blocking_send((kind, time_us, data, generation)).map_err(|_| ())
         } else {
-            self.queue.try_send((kind, time_us, data)).map_err(|e| match e {
+            self.queue.try_send((kind, time_us, data, generation)).map_err(|e| match e {
                 mpsc::error::TrySendError::Full(_) => (),
                 mpsc::error::TrySendError::Closed(_) => self.closed.store(true, Ordering::Release),
             })
@@ -1606,6 +1662,17 @@ impl MirrorStream {
                 MirrorSend::NeedKeyframe
             }
         }
+    }
+
+    /// Suppresses picture packets while preserving this stream and its configuration.
+    pub fn set_video_paused(&self, paused: bool) -> bool {
+        if self.audio || self.is_closed() {
+            return false;
+        }
+        let _ = self.video_generation.try_update(Ordering::AcqRel, Ordering::Acquire, |generation| {
+            (generation % 2 != u64::from(paused)).then(|| generation.wrapping_add(1))
+        });
+        true
     }
 
     /// Ends the stream (the phone stopped sharing).
@@ -1759,7 +1826,7 @@ pub(crate) async fn open(shared: &Arc<Shared>, session: &Session, audio: bool) -
 /// Removes what a keyframe in `batch` replaces: sending it would only delay the
 /// keyframe, and start another wait. A format change stays, as what follows
 /// is in that format.
-fn skip_to_keyframe(batch: &mut Vec<(PacketKind, u64, Vec<u8>)>) {
+fn skip_to_keyframe(batch: &mut Vec<QueuedPacket>) {
     let Some(key) = batch.iter().rposition(|p| p.0 == PacketKind::Keyframe) else { return };
     let mut index = 0;
     batch.retain(|p| {
@@ -1800,7 +1867,7 @@ impl MirrorStream {
             (false, true) => PACED_QUEUE,
             (false, false) => QUEUE,
         };
-        let (queue, mut packets) = mpsc::channel::<(PacketKind, u64, Vec<u8>)>(depth);
+        let (queue, mut packets) = mpsc::channel::<QueuedPacket>(depth);
         let closed = Arc::new(AtomicBool::new(false));
         let done = closed.clone();
         let stop = Arc::new(tokio::sync::Notify::new());
@@ -1809,10 +1876,13 @@ impl MirrorStream {
         let measured = link_rate.clone();
         let ended_here = Arc::new(Mutex::new(None));
         let said_here = ended_here.clone();
+        let video_generation = Arc::new(AtomicU64::new(0));
+        let generation = video_generation.clone();
         tokio::spawn(async move {
             let started = Instant::now();
             let mut pacer = paced.then(Pacer::default);
             let mut reports = [0u8; 256];
+            let mut last_keyframe_generation = 0;
             let end = 'stream: loop {
                 let now = Instant::now();
                 let hold = pacer.as_mut().is_some_and(|p| p.hold(now));
@@ -1846,7 +1916,11 @@ impl MirrorStream {
                     }
                     skip_to_keyframe(&mut batch);
                 }
-                for (kind, time, data) in batch {
+                for (kind, time, data, queued_generation) in batch {
+                    let current = generation.load(Ordering::Acquire);
+                    if !send_in_generation(kind, queued_generation, current, &mut last_keyframe_generation) {
+                        continue;
+                    }
                     let Ok(header) = video_packet_header(kind, time, data.len()) else { continue };
                     if let Some(pacer) = &mut pacer {
                         pacer.written(Instant::now(), header.len() + data.len());
@@ -1887,7 +1961,16 @@ impl MirrorStream {
                 shared.finish_timeline_session(row_id, started_at.elapsed().as_secs().max(1));
             }
         });
-        MirrorStream { queue, closed, stop, ended_here, resyncing: Mutex::new(false), audio, link_rate }
+        MirrorStream {
+            queue,
+            closed,
+            stop,
+            ended_here,
+            resyncing: Mutex::new(false),
+            audio,
+            video_generation,
+            link_rate,
+        }
     }
 }
 
@@ -2209,7 +2292,7 @@ mod tests {
     #[test]
     fn a_queued_keyframe_replaces_what_is_ahead_of_it() {
         let kinds = |kinds: &[PacketKind]| -> Vec<PacketKind> {
-            let mut batch: Vec<_> = kinds.iter().map(|k| (*k, 0, Vec::new())).collect();
+            let mut batch: Vec<_> = kinds.iter().map(|k| (*k, 0, Vec::new(), 0)).collect();
             skip_to_keyframe(&mut batch);
             batch.into_iter().map(|p| p.0).collect()
         };
@@ -2218,6 +2301,19 @@ mod tests {
         assert_eq!(kinds(&[Frame, Keyframe, Frame]), [Keyframe, Frame]);
         assert_eq!(kinds(&[Keyframe, Frame, Keyframe]), [Keyframe], "the last one does");
         assert_eq!(kinds(&[Frame, Config, Frame, Keyframe]), [Config, Keyframe], "format changes stay");
+    }
+
+    #[test]
+    fn video_pause_discards_queued_pictures_and_resume_waits_for_a_new_keyframe() {
+        use PacketKind::{Config, Frame, Keyframe};
+        let mut keyframe = 0;
+        assert!(send_in_generation(Frame, 0, 0, &mut keyframe));
+        assert!(!send_in_generation(Frame, 0, 1, &mut keyframe));
+        assert!(send_in_generation(Config, 1, 1, &mut keyframe));
+        assert!(!send_in_generation(Keyframe, 0, 2, &mut keyframe));
+        assert!(!send_in_generation(Frame, 2, 2, &mut keyframe));
+        assert!(send_in_generation(Keyframe, 2, 2, &mut keyframe));
+        assert!(send_in_generation(Frame, 2, 2, &mut keyframe));
     }
 
     #[test]
@@ -2240,6 +2336,7 @@ mod tests {
             ended_here: Arc::default(),
             resyncing: Mutex::new(false),
             audio: false,
+            video_generation: Arc::default(),
             link_rate: Arc::default(),
         };
         let send = |kind| tokio::task::block_in_place(|| stream.send(kind, 0, vec![1]));
@@ -2266,6 +2363,7 @@ mod tests {
             ended_here: Arc::default(),
             resyncing: Mutex::new(false),
             audio: true,
+            video_generation: Arc::default(),
             link_rate: Arc::default(),
         };
         let send = |kind| tokio::task::block_in_place(|| stream.send(kind, 0, vec![1]));
@@ -2286,6 +2384,7 @@ mod tests {
             ended_here: Arc::default(),
             resyncing: Mutex::new(false),
             audio: false,
+            video_generation: Arc::default(),
             link_rate: Arc::default(),
         });
         // Fill the 1-slot queue.
@@ -2323,6 +2422,7 @@ mod tests {
             ended_here: Arc::default(),
             resyncing: Mutex::new(false),
             audio: false,
+            video_generation: Arc::default(),
             link_rate: Arc::default(),
         };
         stream.close_because(MirrorEndReason::CaptureEnded);

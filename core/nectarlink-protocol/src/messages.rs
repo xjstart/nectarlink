@@ -176,6 +176,7 @@ pub mod types {
     /// if its user had turned it on; answered `ok`.
     pub const MIRROR_LISTEN_ASK: &str = "mirror.listen.ask";
     pub const MIRROR_KEYFRAME: &str = "mirror.keyframe";
+    pub const MIRROR_VIDEO_PAUSE: &str = "mirror.video.pause";
     /// PC → phone: open a notification's screen in an app window that's
     /// already open (`mirror::NOTIFICATION_LINK`); not answered.
     pub const MIRROR_OPEN_NOTIFICATION: &str = "mirror.open_notification";
@@ -1678,6 +1679,7 @@ pub struct AudioPcmFrame {
 // ---- Screen mirroring (docs/protocol/mirror.md) ----
 
 pub mod mirror {
+    pub const VIDEO_PAUSE: &str = "mirror.video.pause";
     /// Offered by phones that share their screen (with the user's consent).
     pub const CAPTURE: &str = "mirror.capture";
     /// Offered by PCs that show a phone's screen.
@@ -2105,6 +2107,13 @@ pub struct MirrorRotate {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MirrorSound {
     pub on: bool,
+}
+
+/// Pause or resume sending pictures for one live mirroring session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MirrorVideoPause {
+    pub session: u32,
+    pub paused: bool,
 }
 
 /// Body of `mirror.volume`: how loud the phone's sound plays on the PC,

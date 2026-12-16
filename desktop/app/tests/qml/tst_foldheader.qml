@@ -65,12 +65,14 @@ Item {
         }
 
         function test_a_screen_reader_hears_the_state_and_the_problem() {
-            compare(header.Accessible.role, Accessible.Button)
-            compare(header.Accessible.name, "Calls")
-            verify(header.Accessible.expandable)
-            verify(!header.Accessible.expanded)
+            const accessibility = header.Accessible
+            const expanded = "expanded" in accessibility ? "expanded" : "checked"
+            compare(accessibility.role, Accessible.Button)
+            compare(accessibility.name, "Calls")
+            verify(expanded === "expanded" ? accessibility.expandable : accessibility.checkable)
+            compare(accessibility[expanded], false)
             header.open = true
-            verify(header.Accessible.expanded)
+            compare(accessibility[expanded], true)
             header.chipKind = "need"
             header.chipText = "Needs permission"
             compare(header.Accessible.description, "Answer and place calls on this PC. Needs permission")

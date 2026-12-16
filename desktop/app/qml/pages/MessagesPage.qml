@@ -1009,9 +1009,20 @@ Item {
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: archivedLabel.text
-                Accessible.expandable: true
-                Accessible.expanded: page.archivedExpanded
                 Accessible.onPressAction: toggle()
+
+                // Expose a toggle on kits older than Qt 6.12.
+                Binding {
+                    target: archivedHeader.Accessible
+                    property: "expandable" in archivedHeader.Accessible ? "expandable" : "checkable"
+                    value: true
+                }
+                Binding {
+                    target: archivedHeader.Accessible
+                    property: "expanded" in archivedHeader.Accessible ? "expanded" : "checked"
+                    value: page.archivedExpanded
+                }
+
                 function toggle() {
                     page.archivedExpanded = !page.archivedExpanded
                 }

@@ -40,9 +40,19 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: title
     Accessible.description: chipText.length > 0 ? subtitle + ". " + chipText : subtitle
-    Accessible.expandable: true
-    Accessible.expanded: open
     Accessible.onPressAction: header.toggled()
+
+    // Qt 6.12 adds the expansion states. Older kits expose this as a toggle button.
+    Binding {
+        target: header.Accessible
+        property: "expandable" in header.Accessible ? "expandable" : "checkable"
+        value: true
+    }
+    Binding {
+        target: header.Accessible
+        property: "expanded" in header.Accessible ? "expanded" : "checked"
+        value: header.open
+    }
 
     Keys.onPressed: (event) => {
         // The arrow towards the text opens, as in a tree: Left in a

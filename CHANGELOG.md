@@ -13,7 +13,7 @@ folders or text by QR code.
 
 The APK uses the xjstart fork's signing key. Back up your data before switching from an
 upstream APK or a debug build, then remove that installation before installing this APK.
-The macOS package is ad-hoc signed. Use the downloads below to install this fork.
+The macOS package is ad-hoc signed. Use this repository's GitHub releases for updates.
 
 ### New
 

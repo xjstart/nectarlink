@@ -149,7 +149,9 @@ android {
         create("github") {
             dimension = "store"
             isDefault = true
+            val buildRepository = providers.environmentVariable("GITHUB_REPOSITORY").orElse("thtbee/nectarlink").get()
             buildConfigField("String", "STORE", "\"github\"")
+            buildConfigField("boolean", "OFFICIAL_UPDATE_FEED", (buildRepository == "thtbee/nectarlink").toString())
             buildConfigField("boolean", "PLAY", "false")
             buildConfigField("String", "STORE_PAGE", "\"\"")
             buildConfigField("boolean", "SERVICES_ADDON", "true")

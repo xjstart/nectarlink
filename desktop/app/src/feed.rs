@@ -212,6 +212,10 @@ fn take(channel: Channel, feed: Feed, stamp: Stamp) -> Option<Feed> {
 /// served isn't news ([`take`]). Errors are network trouble or a feed that
 /// isn't one, or isn't signed.
 pub fn fetch(channel: Channel) -> Result<Option<Feed>, String> {
+    // Packages produced by a fork must not upgrade themselves to an upstream build.
+    if option_env!("GITHUB_REPOSITORY").is_some_and(|repo| repo != "thtbee/nectarlink") {
+        return Ok(None);
+    }
     let url = format!("{FEEDS}{}.sig.json", channel.as_str());
     let cached =
         CACHE.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|c| c.get(&channel).cloned());

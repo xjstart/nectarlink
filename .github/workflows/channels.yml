@@ -25,8 +25,8 @@ concurrency:
 jobs:
   stable:
     name: Point the stable feed at the release
-    # Releases only; nightlies point the nightly feed themselves.
-    if: github.event_name == 'workflow_dispatch' || !github.event.release.prerelease
+    # The official signed feed belongs to upstream. Forks can still run this job by hand.
+    if: github.event_name == 'workflow_dispatch' || (github.repository == 'thtbee/nectarlink' && !github.event.release.prerelease)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Holds FEED_SIGNING_KEY, for main and release tags only.

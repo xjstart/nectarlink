@@ -4,10 +4,23 @@ All notable changes to NectarLink. Versions follow
 [semantic versioning](https://semver.org); before 1.0, a minor version may
 change things that need a step from you, and its notes say so.
 
-## 0.1.8 (unreleased)
+## 0.1.8 (2026-12-17)
+
+Control playback in a phone mirror or app window with the picture hidden. Pause video
+transmission to save bandwidth, choose where the audio plays and bring back the current video
+from the same controls. This release also makes it easier to switch webcam sources and share
+folders or text by QR code.
+
+The APK uses the xjstart fork's signing key. Back up your data before switching from an
+upstream APK or a debug build, then remove that installation before installing this APK.
+The macOS package is ad-hoc signed. Use the downloads below to install this fork.
 
 ### New
 
+- **Control phone playback with the picture hidden.** Pause video transmission in a phone mirror or
+  app window, then change videos, play or pause, and adjust the sound from the controls. **Show picture**
+  brings back the running session. In a whole-phone mirror you can also end screen capture and keep
+  the controls open.
 - **Start the webcam and switch its source from Home.** The **Phone as webcam** tile in the quick
   actions starts the source you chose last and says which one it is. Its corner button picks
   another and starts it: the phone's camera or screen, a window on this PC, or a video file. While
@@ -70,6 +83,29 @@ change things that need a step from you, and its notes say so.
   NectarLink now makes one key for all of them, and replaces a stored key that doesn't match its
   certificate, which a phone that hit this may have. On such a phone, pair once more. Thanks to
   [@rootless-dev](https://github.com/rootless-dev) ([#1460](https://github.com/thtbee/nectarlink/pull/1460)).
+
+### Downloads
+
+| Download | For | Needs |
+|---|---|---|
+| [Nectarlink-0.1.8-x64-setup.exe](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-x64-setup.exe) | Windows | Windows 10 (2004+) or 11, 64-bit Intel or AMD |
+| [Nectarlink-0.1.8-arm64-setup.exe](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-arm64-setup.exe) | Windows on ARM | Windows 11 on ARM (Snapdragon) |
+| [Nectarlink-0.1.8-macos-universal.dmg](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-macos-universal.dmg) | Mac (preview) | macOS 14.4 or newer, Apple silicon or Intel |
+| [nectarlink_0.1.8_amd64.deb](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/nectarlink_0.1.8_amd64.deb) | Ubuntu, Debian | Ubuntu 24.04 or newer, Debian 13, 64-bit Intel or AMD |
+| [nectarlink_0.1.8_arm64.deb](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/nectarlink_0.1.8_arm64.deb) | Ubuntu, Debian | Ubuntu 24.04 or newer, Debian 13, 64-bit ARM |
+| [nectarlink-0.1.8-1.x86_64.rpm](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/nectarlink-0.1.8-1.x86_64.rpm) | Fedora, openSUSE | Fedora 40 or newer, 64-bit Intel or AMD |
+| [nectarlink-0.1.8-1.aarch64.rpm](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/nectarlink-0.1.8-1.aarch64.rpm) | Fedora, openSUSE | Fedora 40 or newer, 64-bit ARM |
+| [Nectarlink-0.1.8-x86_64.AppImage](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-x86_64.AppImage) | Other Linux | A distribution from 2024 or newer (glibc 2.39), 64-bit Intel or AMD |
+| [Nectarlink-0.1.8-aarch64.AppImage](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-aarch64.AppImage) | Other Linux | A distribution from 2024 or newer (glibc 2.39), 64-bit ARM |
+| [Nectarlink-0.1.8-linux-x86_64.tar.gz](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-linux-x86_64.tar.gz) | Other Linux | As the x86_64 AppImage |
+| [Nectarlink-0.1.8-linux-aarch64.tar.gz](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-linux-aarch64.tar.gz) | Other Linux | As the aarch64 AppImage |
+| [Nectarlink-0.1.8-linux-x86_64-cli.tar.xz](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-linux-x86_64-cli.tar.xz) | A Linux server (the `nectarlink` command only) | glibc 2.39 or newer, 64-bit Intel or AMD |
+| [Nectarlink-0.1.8-linux-aarch64-cli.tar.xz](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-linux-aarch64-cli.tar.xz) | A Linux server (the `nectarlink` command only) | glibc 2.39 or newer, 64-bit ARM |
+| [Nectarlink-0.1.8-android.apk](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-android.apk) | Android | Android 8.0 or newer |
+
+[SHA256SUMS.txt](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/SHA256SUMS.txt) lists the
+hash of each package. [install.sh](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/install.sh)
+installs the matching package on Linux.
 
 ## 0.1.7 (2026-12-14)
 

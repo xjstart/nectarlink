@@ -282,7 +282,8 @@ jobs:
           ./desktop/packaging/linux/build-tarball.sh
           # The aarch64 CLI archive comes from the linux-arm64-cli job.
           if [ "$(uname -m)" = x86_64 ]; then bash ./desktop/packaging/linux/build-cli-tarball.sh "$VERSION"; fi
-          cp desktop/packaging/linux/install.sh dist/install.sh
+          # The packaged script must fetch releases from the repository that built it.
+          sed "s|thtbee/nectarlink|$GITHUB_REPOSITORY|g" desktop/packaging/linux/install.sh > dist/install.sh
       - name: Check video adapters in each package
         env:
           APPIMAGE_EXTRACT_AND_RUN: "1"

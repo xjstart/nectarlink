@@ -96,9 +96,17 @@ A narrow, phone-shaped window doesn't have room for every button in one row. Rig
 
 - **Top bar**: every button in one row, as before. When the window is narrower than the row, the buttons wrap onto more rows.
 - **Side bar**: the buttons go down the window's left or right edge, the side the toolbar was dragged to. When the window is too short for them all, the bar scrolls. With **Toolbar beside the picture** on, the side bar has a strip of its own and the window is wider by it instead of taller.
-- **Compact**: one short row with Copy screenshot, Record, Fullscreen, the sound button and **More**. **More** opens a menu with the other buttons, which work as they do in the row.
+- **Compact**: one short row with Copy screenshot, Record, Fullscreen, the sound button, **Pause video transmission** where available, and **More**. **More** opens a menu with the other buttons, including **Hide picture only**.
 
 Back, Home and Recent apps keep their own pill in every layout: beside the toolbar or under it, or at the other end of the side bar's strip. In fullscreen the toolbar still shows when the pointer reaches the top edge, in the layout you picked.
+
+### Controlling Playback with the Picture Hidden
+
+In the phone screen or app window toolbar, choose **Pause video transmission** to open the playback controls. The phone keeps its display and encoder running and stops sending video frames to the PC. **Show picture** resumes the same session with a fresh frame. **Hide picture only** keeps video streaming for a quick return to the picture, including during a recording.
+
+Use **Previous video** and **Next video** (or **↑** and **↓** while the controls have focus) to swipe through a vertical video feed. **Play or pause** uses the app's media session when it can match one, or taps the center of the picture. You can switch the sound between the phone and PC and adjust the selected output's volume while the picture is hidden.
+
+When mirroring the whole Android screen, **End mirroring and keep control** releases the screen capture and leaves the playback controls open. Choose **Start mirroring** to start another screen capture when you want the picture back. The pause option requires updated apps on the PC and phone.
 
 ### Key Mapping for Games
 

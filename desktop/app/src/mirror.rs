@@ -529,8 +529,8 @@ fn follow_app_windows(device: DeviceId) {
     crate::phone_sound::for_app_windows(device, apps && !screen && sound_on_pc.unwrap_or(!muted()));
 }
 
-impl Default for State {
-    fn default() -> Self {
+impl State {
+    fn with_saved(saved: SavedWindows) -> Self {
         Self {
             windows: HashMap::new(),
             pictures: HashMap::new(),
@@ -547,8 +547,14 @@ impl Default for State {
             end_reasons: HashMap::new(),
             apps: AppCache::default(),
             all_apps: AppCache::default(),
-            saved: SavedWindows::load(),
+            saved,
         }
+    }
+}
+
+impl Default for State {
+    fn default() -> Self {
+        Self::with_saved(SavedWindows::load())
     }
 }
 
@@ -634,6 +640,16 @@ pub(crate) fn accepts_sound(device: &DeviceId) -> bool {
     state(|s| s.sound_routes.get(device).copied()).unwrap_or(!muted())
 }
 
+pub(crate) fn sound_owner_is_open(device: DeviceId, owner: crate::phone_sound::Owner) -> bool {
+    match owner {
+        crate::phone_sound::Owner::AppWindows => {
+            state(|s| s.has_window(&device, false) && !s.has_window(&device, true))
+        }
+        crate::phone_sound::Owner::Controller => phase(&Window::screen(device)) == Some(Phase::ControlOnly),
+        crate::phone_sound::Owner::Standalone => true,
+    }
+}
+
 pub fn set_sound_route(window: Window, on_pc: bool) {
     let Some(Phase::Showing | Phase::ControlOnly) = phase(&window) else { return };
     let Some(node) = core_host::node() else { return };
@@ -646,8 +662,15 @@ pub fn set_sound_route(window: Window, on_pc: bool) {
                 set_notice(window, tr!("Mirror", "Sound output couldn't be changed."));
             }
         });
+    } else if on_pc {
+        let owner = if window.session == MIRROR_SCREEN {
+            crate::phone_sound::Owner::Controller
+        } else {
+            crate::phone_sound::Owner::AppWindows
+        };
+        crate::phone_sound::play(window.device, owner);
     } else {
-        crate::phone_sound::set_on(window.device, on_pc);
+        crate::phone_sound::stop_for_window(window.device);
     }
 }
 
@@ -1325,7 +1348,7 @@ pub fn stop_video_keep_control(window: Window) {
         ffi::video_clear(&window.key());
         set_phase(window, Phase::ControlOnly);
         if retain_sound {
-            crate::phone_sound::set_on(window.device, true);
+            crate::phone_sound::play(window.device, crate::phone_sound::Owner::Controller);
         }
     });
 }
@@ -2031,22 +2054,7 @@ mod screen_off_tests {
 
     /// A state with no windows, made without the app's data directory.
     fn empty() -> State {
-        State {
-            windows: HashMap::new(),
-            focus_requested: None,
-            active_window: None,
-            last_focus_clip: None,
-            sound: HashSet::new(),
-            stay_awake: HashSet::new(),
-            screen_off: HashSet::new(),
-            kept_off_unsaid: HashSet::new(),
-            keyboard_device: None,
-            notices: HashMap::new(),
-            end_reasons: HashMap::new(),
-            apps: AppCache::default(),
-            all_apps: AppCache::default(),
-            saved: SavedWindows::default(),
-        }
+        State::with_saved(SavedWindows::default())
     }
 
     fn open(s: &mut State, window: Window, phase: Phase) {
@@ -2288,14 +2296,20 @@ pub fn stop(window: Window) {
     }
     stop_recording(window);
     clear_window_buffers(&window);
-    state(|s| {
-        s.windows.remove(&window);
+    let was_controller = state(|s| {
+        let was_controller = s.windows.remove(&window).is_some_and(|shown| shown.phase == Phase::ControlOnly);
         s.pictures.remove(&window);
         s.notices.remove(&window);
         s.window_ended(&window.device);
+        was_controller
     });
     ffi::video_clear(&window.key());
     core_host::host().hub.changed(Changes::MIRROR);
+    if was_controller {
+        crate::phone_sound::release_owner(window.device, crate::phone_sound::Owner::Controller);
+        follow_app_windows(window.device);
+        return;
+    }
     let Some(node) = core_host::node() else { return };
     core_host::spawn(async move {
         node.mirror_stop(window.device, window.session).await;

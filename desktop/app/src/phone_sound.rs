@@ -7,7 +7,7 @@
 use std::{
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicU64, Ordering},
     },
     time::Duration,
 };
@@ -36,11 +36,21 @@ enum Phase {
     Playing,
 }
 
+/// Which window, if any, releases the sound when it closes. A request can
+/// extend the lifetime of sound already playing for the same phone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum Owner {
+    AppWindows,
+    Controller,
+    Standalone,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Session {
     device: DeviceId,
     request: u64,
     phase: Phase,
+    owner: Owner,
     /// For app windows (`no_prompt`): the phone doesn't ask its user, so
     /// while it's asked, nothing waits on anyone (#1061).
     quiet: bool,
@@ -59,10 +69,6 @@ static ACTIVE: Mutex<Option<Session>> = Mutex::new(None);
 static NEXT_REQUEST: AtomicU64 = AtomicU64::new(0);
 /// Serialize remote stop/start commands, including rapid source changes.
 static REMOTE: tokio::sync::Mutex<Option<Session>> = tokio::sync::Mutex::const_new(None);
-/// Whether it plays for the phone's app windows (it stops with the last
-/// one), rather than because it was turned on here.
-static FOR_APPS: AtomicBool = AtomicBool::new(false);
-
 fn active() -> Option<Session> {
     *ACTIVE.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -75,8 +81,9 @@ fn changed() {
 /// A callback from an old stream must not change a newer request, even
 /// when the user has switched away from and back to the same phone.
 fn replace_current(active: &mut Option<Session>, expected: Session, next: Option<Session>) -> bool {
-    if active.is_some_and(|s| s.device == expected.device && s.request == expected.request) {
-        *active = next;
+    if let Some(current) = active.filter(|s| s.device == expected.device && s.request == expected.request) {
+        // The output may have changed owners while this stream was starting.
+        *active = next.map(|next| Session { owner: current.owner, ..next });
         true
     } else {
         false
@@ -92,7 +99,11 @@ fn update_current(expected: Session, next: Option<Session>) -> bool {
 }
 
 fn is_current(session: Session) -> bool {
-    active().is_some_and(|s| s.device == session.device && s.request == session.request)
+    current_session(session).is_some()
+}
+
+fn current_session(session: Session) -> Option<Session> {
+    active().filter(|s| s.device == session.device && s.request == session.request)
 }
 
 fn take_current(active: &mut Option<Session>, expected: Session, phase: Option<Phase>) -> Option<Session> {
@@ -222,54 +233,63 @@ pub fn set_on(device: DeviceId, on: bool) {
         stop_for_window(device);
         return;
     }
+    play(device, Owner::Standalone);
+}
+
+pub(crate) fn play(device: DeviceId, owner: Owner) {
     if let Some((device, name)) = phone(device) {
-        start(device, name, false);
+        start(device, name, owner, false);
     }
 }
 
 /// `device`'s app windows opened (`open`) or all closed (#121): its sound
 /// plays here while they're open. Sound turned on here stays as it is.
 pub fn for_app_windows(device: DeviceId, open: bool) {
-    match active() {
-        None if open => {
-            let Some((_, name)) = phone(device) else { return };
-            start(device, name, true);
-        }
-        Some(session) if session.device == device && !open && FOR_APPS.load(Ordering::Relaxed) => {
-            stop(session)
-        }
-        _ => {}
+    if !open {
+        release_owner(device, Owner::AppWindows);
+    } else if active().is_none()
+        && let Some((_, name)) = phone(device)
+    {
+        start(device, name, Owner::AppWindows, true);
     }
+}
+
+fn start_request(active: &mut Option<Session>, request: Session) -> bool {
+    if let Some(current) = active {
+        if request.quiet {
+            return false;
+        }
+        if current.device == request.device && !current.waiting_quietly() {
+            current.owner = current.owner.max(request.owner);
+            return false;
+        }
+    }
+    *active = Some(request);
+    true
 }
 
 /// Asks `device` for its sound. `quiet`: for app windows, which work without
 /// it, so a phone that can't share it only says so in the log.
-fn start(device: DeviceId, name: String, quiet: bool) {
+fn start(device: DeviceId, name: String, owner: Owner, quiet: bool) {
     let Some(node) = core_host::node() else { return };
-    let session = {
-        let mut active = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(current) = *active {
-            // App windows must not replace sound explicitly turned on here.
-            if quiet {
-                return;
-            }
-            FOR_APPS.store(false, Ordering::Relaxed);
-            // Asked for quietly for app windows, the phone may have gone
-            // without: turned on here, it's asked again, and may ask its user.
-            if current.device == device && !current.waiting_quietly() {
-                return;
-            }
-        }
-        FOR_APPS.store(quiet, Ordering::Relaxed);
-        let session = Session {
-            device,
-            request: NEXT_REQUEST.fetch_add(1, Ordering::Relaxed),
-            phase: Phase::Asking,
-            quiet,
-        };
-        *active = Some(session);
-        session
+    let session = Session {
+        device,
+        request: NEXT_REQUEST.fetch_add(1, Ordering::Relaxed),
+        phase: Phase::Asking,
+        owner,
+        quiet,
     };
+    {
+        let mut active = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
+        // Check while selecting the request. A window which is closing will
+        // either be gone already or release the request once this lock is free.
+        if !crate::mirror::sound_owner_is_open(device, owner)
+            || (owner != Owner::Standalone && !crate::mirror::accepts_sound(&device))
+            || !start_request(&mut active, session)
+        {
+            return;
+        }
+    }
     changed();
     core_host::spawn(async move {
         let mut remote = REMOTE.lock().await;
@@ -383,6 +403,33 @@ pub fn stop_for_window(device: DeviceId) {
     }
 }
 
+fn release_request(
+    active: &mut Option<Session>,
+    device: DeviceId,
+    owner: Owner,
+    app_windows_open: bool,
+) -> Option<Session> {
+    let current = active.as_mut().filter(|s| s.device == device && s.owner == owner)?;
+    if owner == Owner::Controller && app_windows_open {
+        current.owner = Owner::AppWindows;
+        return None;
+    }
+    active.take()
+}
+
+pub(crate) fn release_owner(device: DeviceId, owner: Owner) {
+    let session = {
+        let mut active = ACTIVE.lock().unwrap_or_else(|e| e.into_inner());
+        let app_windows_open =
+            owner == Owner::Controller && crate::mirror::sound_owner_is_open(device, Owner::AppWindows);
+        release_request(&mut active, device, owner, app_windows_open)
+    };
+    if let Some(session) = session {
+        changed();
+        stop_remote(session);
+    }
+}
+
 /// The mirror window is about to ask `device` for its screen, which brings
 /// the sound too: the phone shares one or the other, so this one ends first.
 /// The returned stop is awaited before the screen is asked for, so the phone
@@ -466,8 +513,9 @@ impl MirrorSink for Sink {
     }
 
     fn audio(&self, _time_us: u64, mut data: Vec<u8>) {
-        // The mirror window's mute is the phone's sound on this PC.
-        if !is_current(self.session) || !crate::mirror::accepts_sound(&self.session.device) {
+        let Some(current) = current_session(self.session) else { return };
+        // A separate request from Home has its own output selection.
+        if current.owner != Owner::Standalone && !crate::mirror::accepts_sound(&current.device) {
             return;
         }
         apply_volume(&mut data);
@@ -499,9 +547,13 @@ mod tests {
     const FIRST: DeviceId = DeviceId([1; 32]);
     const SECOND: DeviceId = DeviceId([2; 32]);
 
+    fn request(device: DeviceId, request: u64, phase: Phase) -> Session {
+        Session { device, request, phase, owner: Owner::Standalone, quiet: false }
+    }
+
     #[test]
     fn ended_stream_clears_only_its_own_playing_request() {
-        let request = Session { device: SECOND, request: 1, phase: Phase::Asking, quiet: false };
+        let request = request(SECOND, 1, Phase::Asking);
         let playing = Session { phase: Phase::Playing, ..request };
         let mut active = Some(playing);
         assert_eq!(take_current(&mut active, request, None), Some(playing));
@@ -512,7 +564,7 @@ mod tests {
 
     #[test]
     fn timeouts_and_old_streams_cannot_end_playing_or_newer_requests() {
-        let old = Session { device: SECOND, request: 1, phase: Phase::Asking, quiet: false };
+        let old = request(SECOND, 1, Phase::Asking);
         let playing = Session { phase: Phase::Playing, ..old };
         let mut active = Some(playing);
         assert_eq!(take_current(&mut active, old, Some(Phase::Asking)), None);
@@ -526,7 +578,7 @@ mod tests {
 
     #[test]
     fn empty_elevated_stream_keeps_waiting_for_phone_consent() {
-        let request = Session { device: SECOND, request: 1, phase: Phase::Asking, quiet: false };
+        let request = request(SECOND, 1, Phase::Asking);
         let mut active = Some(request);
         assert_eq!(take_current(&mut active, request, Some(Phase::Playing)), None);
         assert_eq!(active, Some(request));
@@ -535,6 +587,38 @@ mod tests {
         assert!(replace_current(&mut active, request, Some(playing)));
         assert_eq!(state_for(active, &SECOND), "playing");
         assert_eq!(take_current(&mut active, request, Some(Phase::Playing)), Some(playing));
+    }
+
+    #[test]
+    fn explicit_sound_from_an_app_window_ends_with_the_last_window() {
+        let automatic = Session { owner: Owner::AppWindows, quiet: true, ..request(FIRST, 1, Phase::Asking) };
+        let explicit = Session { request: 2, quiet: false, ..automatic };
+        let mut active = Some(automatic);
+        assert!(start_request(&mut active, explicit));
+        assert_eq!(release_request(&mut active, SECOND, Owner::AppWindows, false), None);
+        assert_eq!(release_request(&mut active, FIRST, Owner::AppWindows, false), Some(explicit));
+    }
+
+    #[test]
+    fn opening_sound_from_home_extends_its_lifetime_even_if_a_window_request_is_still_starting() {
+        let window = Session { owner: Owner::Controller, ..request(FIRST, 1, Phase::Asking) };
+        let mut active = Some(window);
+        assert!(!start_request(&mut active, request(FIRST, 2, Phase::Asking)));
+        let playing = Session { phase: Phase::Playing, ..window };
+        assert!(replace_current(&mut active, window, Some(playing)));
+        assert_eq!(release_request(&mut active, FIRST, Owner::Controller, false), None);
+        assert_eq!(active, Some(Session { owner: Owner::Standalone, ..playing }));
+    }
+
+    #[test]
+    fn closing_the_controller_leaves_sound_for_app_windows_until_the_last_closes() {
+        let playing = Session { owner: Owner::Controller, ..request(FIRST, 1, Phase::Playing) };
+        let mut active = Some(playing);
+        assert_eq!(release_request(&mut active, FIRST, Owner::Controller, true), None);
+        assert_eq!(
+            release_request(&mut active, FIRST, Owner::AppWindows, false),
+            Some(Session { owner: Owner::AppWindows, ..playing })
+        );
     }
 
     #[test]
@@ -599,8 +683,8 @@ mod tests {
     #[test]
     fn each_phone_shows_only_its_own_sound_state() {
         for phase in [Phase::Asking, Phase::Playing] {
-            let first = Session { device: FIRST, request: 0, phase, quiet: false };
-            let second = Session { device: SECOND, request: 1, phase, quiet: false };
+            let first = request(FIRST, 0, phase);
+            let second = request(SECOND, 1, phase);
             assert_eq!(state_for(Some(first), &SECOND), "off");
             assert_eq!(state_for(Some(second), &FIRST), "off");
             let expected = if phase == Phase::Asking { "asking" } else { "playing" };
@@ -613,7 +697,7 @@ mod tests {
     fn app_windows_quiet_request_shows_nothing_until_the_sound_plays() {
         // The phone doesn't ask its user for app windows' sound (#1061), so
         // Home doesn't say to allow it, and turning it on there asks again.
-        let quiet = Session { device: SECOND, request: 1, phase: Phase::Asking, quiet: true };
+        let quiet = Session { owner: Owner::AppWindows, quiet: true, ..request(SECOND, 1, Phase::Asking) };
         assert!(quiet.waiting_quietly());
         assert_eq!(state_for(Some(quiet), &SECOND), "off");
         let playing = Session { phase: Phase::Playing, ..quiet };
@@ -627,8 +711,8 @@ mod tests {
 
     #[test]
     fn old_phone_callbacks_and_stop_do_not_clear_the_selected_phone() {
-        let first = Session { device: FIRST, request: 0, phase: Phase::Playing, quiet: false };
-        let second = Session { device: SECOND, request: 1, phase: Phase::Asking, quiet: false };
+        let first = request(FIRST, 0, Phase::Playing);
+        let second = request(SECOND, 1, Phase::Asking);
         let mut active = Some(second);
         assert!(!replace_current(&mut active, first, None));
         assert!(!replace_current(&mut active, first, Some(first)));
@@ -642,7 +726,7 @@ mod tests {
 
     #[test]
     fn switching_back_does_not_accept_callbacks_from_the_old_request() {
-        let old = Session { device: FIRST, request: 0, phase: Phase::Asking, quiet: false };
+        let old = request(FIRST, 0, Phase::Asking);
         let new = Session { request: 2, ..old };
         let mut active = Some(new);
         // A late error, end-of-stream, or timeout from the earlier request.

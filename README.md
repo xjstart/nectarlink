@@ -20,7 +20,7 @@ Feedback, bugs or ideas? DM me directly, or come hang out in the
 [Hive on Discord](https://nectarlink.org/discord).
 
 [![Website: nectarlink.org](https://img.shields.io/badge/website-nectarlink.org-F5A623)](https://nectarlink.org)
-[![Latest release](https://img.shields.io/github/v/release/thtbee/nectarlink?label=download)](https://github.com/thtbee/nectarlink/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/xjstart/nectarlink?label=download)](https://github.com/xjstart/nectarlink/releases/latest)
 [![CI](https://github.com/thtbee/nectarlink/actions/workflows/ci.yml/badge.svg)](https://github.com/thtbee/nectarlink/actions/workflows/ci.yml)
 [![Apps: GPL-3.0-or-later](https://img.shields.io/badge/apps-GPL--3.0--or--later-blue)](LICENSE)
 [![Core: MPL-2.0](https://img.shields.io/badge/core-MPL--2.0-blue)](LICENSE)
@@ -47,16 +47,15 @@ of new features I wanted that I think you'll enjoy having too.
 
 | | Download | Needs |
 |---|---|---|
-| **Windows (x64)** | [Installer (.exe)](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/Nectarlink-0.1.7-x64-setup.exe) | Windows 10 (2004+) or 11, 64-bit Intel or AMD |
-| **Windows (ARM64)** | [Installer (.exe)](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/Nectarlink-0.1.7-arm64-setup.exe) | Windows 11 on ARM (Snapdragon) |
-| **Mac (preview)** | [Disk image (.dmg)](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/Nectarlink-0.1.7-macos-universal.dmg) | macOS 14.4 or newer, Apple silicon or Intel. Not signed by Apple yet: see [Getting started](docs/guide/getting-started.md) to open it the first time |
-| **Linux (x86_64)** | [One command](#on-linux), or a [.deb](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/nectarlink_0.1.7_amd64.deb), [.rpm](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/nectarlink-0.1.7-1.x86_64.rpm), [AppImage](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/Nectarlink-0.1.7-x86_64.AppImage) or [.tar.gz](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/Nectarlink-0.1.7-linux-x86_64.tar.gz) | Ubuntu 24.04 or newer, Debian 13, Fedora 40 or newer, 64-bit Intel or AMD |
-| **Linux (ARM64)** | [One command](#on-linux), or a [.deb](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/nectarlink_0.1.7_arm64.deb), [.rpm](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/nectarlink-0.1.7-1.aarch64.rpm), [AppImage](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/Nectarlink-0.1.7-aarch64.AppImage) or [.tar.gz](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/Nectarlink-0.1.7-linux-aarch64.tar.gz) | Ubuntu 24.04 or newer, Debian 13, Fedora 40 or newer, 64-bit ARM |
-| **Android** | [App (.apk)](https://github.com/thtbee/nectarlink/releases/download/v0.1.7/Nectarlink-0.1.7-android.apk) | Android 8.0 or newer |
+| **Windows (x64)** | [Installer (.exe)](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-x64-setup.exe) | Windows 10 (2004+) or 11, 64-bit Intel or AMD |
+| **Windows (ARM64)** | [Installer (.exe)](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-arm64-setup.exe) | Windows 11 on ARM (Snapdragon) |
+| **Linux (x86_64)** | [One command](#on-linux), or a [.deb](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/nectarlink_0.1.8_amd64.deb), [.rpm](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/nectarlink-0.1.8-1.x86_64.rpm), [AppImage](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-x86_64.AppImage) or [.tar.gz](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-linux-x86_64.tar.gz) | Ubuntu 24.04 or newer, Debian 13, Fedora 40 or newer, 64-bit Intel or AMD |
+| **Linux (ARM64)** | [One command](#on-linux), or a [.deb](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/nectarlink_0.1.8_arm64.deb), [.rpm](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/nectarlink-0.1.8-1.aarch64.rpm), [AppImage](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-aarch64.AppImage) or [.tar.gz](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-linux-aarch64.tar.gz) | Ubuntu 24.04 or newer, Debian 13, Fedora 40 or newer, 64-bit ARM |
+| **Android** | [App (.apk)](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-android.apk) | Android 8.0 or newer |
 
-The apps update themselves from GitHub Releases and check every download
-against its SHA-256 sums. The Mac app doesn't yet: install a new release over
-the old one.
+Download updates for this fork from [GitHub Releases](https://github.com/xjstart/nectarlink/releases).
+The APK uses this fork's signing key. Back up your data and uninstall an upstream or debug
+APK before switching to this build.
 
 ### On Linux
 
@@ -64,7 +63,7 @@ One command installs NectarLink with everything it needs, and shows each
 step as it goes:
 
 ```bash
-curl -fsSL https://github.com/thtbee/nectarlink/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/xjstart/nectarlink/releases/latest/download/install.sh | sh
 ```
 
 It picks the package for your system (.deb with apt, .rpm with dnf or zypper,

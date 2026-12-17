@@ -13,7 +13,8 @@ folders or text by QR code.
 
 The APK uses the xjstart fork's signing key. Back up your data before switching from an
 upstream APK or a debug build, then remove that installation before installing this APK.
-The macOS package is ad-hoc signed. Use this repository's GitHub releases for updates.
+This release ships Windows, Linux and Android packages. Use this repository's GitHub releases
+for updates.
 
 ### New
 
@@ -90,7 +91,6 @@ The macOS package is ad-hoc signed. Use this repository's GitHub releases for up
 |---|---|---|
 | [Nectarlink-0.1.8-x64-setup.exe](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-x64-setup.exe) | Windows | Windows 10 (2004+) or 11, 64-bit Intel or AMD |
 | [Nectarlink-0.1.8-arm64-setup.exe](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-arm64-setup.exe) | Windows on ARM | Windows 11 on ARM (Snapdragon) |
-| [Nectarlink-0.1.8-macos-universal.dmg](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/Nectarlink-0.1.8-macos-universal.dmg) | Mac (preview) | macOS 14.4 or newer, Apple silicon or Intel |
 | [nectarlink_0.1.8_amd64.deb](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/nectarlink_0.1.8_amd64.deb) | Ubuntu, Debian | Ubuntu 24.04 or newer, Debian 13, 64-bit Intel or AMD |
 | [nectarlink_0.1.8_arm64.deb](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/nectarlink_0.1.8_arm64.deb) | Ubuntu, Debian | Ubuntu 24.04 or newer, Debian 13, 64-bit ARM |
 | [nectarlink-0.1.8-1.x86_64.rpm](https://github.com/xjstart/nectarlink/releases/download/v0.1.8/nectarlink-0.1.8-1.x86_64.rpm) | Fedora, openSUSE | Fedora 40 or newer, 64-bit Intel or AMD |

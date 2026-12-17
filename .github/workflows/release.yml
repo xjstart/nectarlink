@@ -18,6 +18,7 @@ permissions: {}
 env:
   CARGO_TERM_COLOR: always
   QT_VERSION: "6.12.0"
+  BUILD_MACOS: ${{ vars.NECTARLINK_SKIP_MACOS != 'true' }}
 
 jobs:
   version:
@@ -52,6 +53,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       version: ${{ needs.version.outputs.version }}
+      build_macos: ${{ vars.NECTARLINK_SKIP_MACOS != 'true' }}
     secrets:
       ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -87,7 +89,9 @@ jobs:
       - name: Sum the files
         run: |
           cd files
-          sha256sum *.exe *.dmg *.deb *.rpm *.AppImage *.AppImage.zsync *.tar.gz *.tar.xz *.apk install.sh > SHA256SUMS.txt
+          packages=(*.exe *.deb *.rpm *.AppImage *.AppImage.zsync *.tar.gz *.tar.xz *.apk install.sh)
+          if [ "$BUILD_MACOS" = true ]; then packages+=(*.dmg); fi
+          sha256sum "${packages[@]}" > SHA256SUMS.txt
           cat SHA256SUMS.txt
       # Proof that these sums came from this workflow, for the tag: Channels
       # checks it before signing the stable feed, so files swapped into the
@@ -109,7 +113,8 @@ jobs:
           python3 ../source/.github/scripts/release-notes.py changelog "${GITHUB_REF_NAME#v}" \
             ../source/CHANGELOG.md > notes.md || true
           if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
-          gh release create "$GITHUB_REF_NAME" *.exe *.dmg *.deb *.rpm *.AppImage *.AppImage.zsync *.tar.gz *.tar.xz *.apk install.sh SHA256SUMS.txt \
+          mapfile -t packages < <(cut -c67- SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" "${packages[@]}" SHA256SUMS.txt \
             --repo "${{ github.repository }}" --draft "${notes[@]}" --title "$title"
           # The debug symbols and the R8 mapping, which read crash reports from this
           # release (#532), stay off the release: they're in this run's windows,

@@ -18,6 +18,10 @@ on:
         required: false
         type: string
         default: ""
+      build_macos:
+        description: "Build the universal macOS DMG"
+        type: boolean
+        default: true
     secrets:
       ANDROID_KEYSTORE:
         required: true
@@ -505,6 +509,7 @@ jobs:
 
   macos:
     name: macOS DMG (universal)
+    if: inputs.build_macos
     runs-on: macos-latest
     # Universal (two architectures) since #484: about twice the old build.
     timeout-minutes: 90

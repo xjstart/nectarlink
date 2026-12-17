@@ -67,6 +67,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
           BASE: ${{ github.event.pull_request.base.sha }}
           PR_SCOPE: ${{ inputs.pr_scope }}
+          SKIP_MACOS: ${{ vars.NECTARLINK_SKIP_MACOS }}
         run: |
           set -euo pipefail
           readable() { [ -n "$1" ] && git cat-file -e "$1^{commit}" 2>/dev/null; }
@@ -307,7 +308,7 @@ jobs:
   desktop-macos:
     name: macOS app
     needs: changes
-    if: needs.changes.outputs.desktop == 'true'
+    if: needs.changes.outputs.desktop == 'true' && vars.NECTARLINK_SKIP_MACOS != 'true'
     runs-on: macos-latest
     timeout-minutes: 50
     steps:

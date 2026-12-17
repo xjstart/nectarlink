@@ -22,6 +22,7 @@ agree.
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -236,7 +237,11 @@ def main(argv):
         print(f"usage: {argv[0]} --pull-request|--push|--all < paths", file=sys.stderr)
         return 2
     paths = [] if argv[1] == "--all" else sys.stdin.read().splitlines()
-    for line in outputs(classify(paths, modes[argv[1]])):
+    result = classify(paths, modes[argv[1]])
+    if os.environ.get("SKIP_MACOS") == "true":
+        result["macos_release"] = False
+        result["core_os"] = [runner for runner in result["core_os"] if runner != "macos-latest"]
+    for line in outputs(result):
         print(line)
     return 0
 

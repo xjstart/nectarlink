@@ -21,6 +21,10 @@ by the `Release` workflow's draft job:
 | `Nectarlink-<version>-android.apk` | The `android` job: a release build for 64-bit and 32-bit ARM, signed with the release key and checked with `apksigner verify` |
 | `SHA256SUMS.txt` | The draft job, over every file above |
 
+Set the repository Actions variable `NECTARLINK_SKIP_MACOS` to `true` to omit
+macOS checks from CI and the DMG from stable releases. The release gate still
+requires the Windows, Linux and Android builds to pass on the tagged commit.
+
 The Windows and Android jobs also make `Nectarlink-<version>-windows-x64-symbols.zip`,
 `-windows-arm64-symbols.zip` and `-android-symbols.zip`: debug symbols and the R8 mapping, so crash
 dumps and stack traces from that build can be read. They aren't on the release: they stay in

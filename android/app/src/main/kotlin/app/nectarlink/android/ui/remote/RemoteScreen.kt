@@ -462,6 +462,7 @@ fun RemoteScreen(
                     sensitivity = sensitivity,
                     utteranceJoiner = utteranceJoiner,
                     onStatus = onStatus,
+                    windowsMediaControls = device.os == "windows",
                     canBeTouchpadOnly = landscape,
                     touchpadOnly = touchpadOnly,
                     onTouchpadOnly = { touchpadOnlyChosen = it },
@@ -966,6 +967,7 @@ private fun TouchpadView(
     sensitivity: Float,
     utteranceJoiner: UtteranceJoiner,
     onStatus: (Core.RemoteAccess) -> Unit,
+    windowsMediaControls: Boolean,
     canBeTouchpadOnly: Boolean,
     touchpadOnly: Boolean,
     onTouchpadOnly: (Boolean) -> Unit,
@@ -985,6 +987,21 @@ private fun TouchpadView(
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
     val imeVisible = WindowInsets.isImeVisible
+    var imeWasVisible by remember { mutableStateOf(false) }
+
+    // A system Back that dismisses the IME also returns to the Windows toolbar.
+    // Don't close while the IME is still opening or a physical keyboard is in use.
+    LaunchedEffect(windowsMediaControls, showKeyboard, imeVisible) {
+        if (!windowsMediaControls) return@LaunchedEffect
+        when {
+            !showKeyboard -> {
+                activeMods.clear()
+                imeWasVisible = false
+            }
+            imeVisible -> imeWasVisible = true
+            imeWasVisible -> showKeyboard = false
+        }
+    }
 
     LaunchedEffect(pageActive) {
         if (!pageActive) {
@@ -1114,9 +1131,11 @@ private fun TouchpadView(
 
             if (touchpadOnly) return@Column
 
-            // Scroll rather than squeeze the typing field when the keyboard is up.
+            // Keep some touchpad space in landscape and room for the typing field above the IME.
+            val showMediaControls = windowsMediaControls && !showKeyboard
+            val scrollBottom = imeVisible || (showMediaControls && canBeTouchpadOnly)
             Column(
-                modifier = if (imeVisible) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier,
+                modifier = if (scrollBottom) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // Voice typing bar (Dictate button: hold to talk, or tap to start/stop)
@@ -1129,19 +1148,22 @@ private fun TouchpadView(
                     onActiveChange = { dictating = it },
                 )
 
-                // Special keys & modifiers bar (always accessible in Touchpad mode)
-                SpecialKeysBar(
-                    activeMods = activeMods,
-                    showExtraKeys = showKeyboard,
-                    onToggleMod = { mod ->
-                        if (mod in activeMods) activeMods.remove(mod) else activeMods.add(mod)
-                    },
-                    onKey = { key, forceMods ->
-                        val mods = forceMods ?: activeMods.toList()
-                        core.remoteKey(pcId, key, mods, onStatus)
-                        if (forceMods == null) activeMods.clear()
-                    },
-                )
+                if (showMediaControls) {
+                    TouchpadMediaControls(pcId, core, onStatus)
+                } else {
+                    SpecialKeysBar(
+                        activeMods = activeMods,
+                        showExtraKeys = showKeyboard,
+                        onToggleMod = { mod ->
+                            if (mod in activeMods) activeMods.remove(mod) else activeMods.add(mod)
+                        },
+                        onKey = { key, forceMods ->
+                            val mods = forceMods ?: activeMods.toList()
+                            core.remoteKey(pcId, key, mods, onStatus)
+                            if (forceMods == null) activeMods.clear()
+                        },
+                    )
+                }
             }
 
             // Soft keyboard input row when toggled open
